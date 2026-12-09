@@ -173,7 +173,7 @@ function renderLobby(s, p) {
                 k,
                 v,
               ]) => `<div class="modecard ${s.mode === k ? "sel" : ""}" data-card="${k}">
-            <div class="mc-t">${{ rush: "⚡", normal: "🎲", endless: "♾️" }[k]} ${v.label}</div>
+            <div class="mc-t">${v.icon} ${v.label}</div>
             <div class="mc-d">${v.turn ? `${v.turn} s por jogada` : "Sem relógio por jogada"}</div>
             <div class="mc-b">${v.durations.map((d) => `<button class="chip ${s.mode === k && s.duration === d ? "on" : ""}" data-mode="${k}" data-dur="${d}">${d ? (d >= 60 ? d / 60 + "h" : d + " min") : "Sem limite"}</button>`).join("")}</div>
           </div>`,

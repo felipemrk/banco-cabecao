@@ -65,3 +65,9 @@ test('exports antigos continuam apontando para o classic', () => {
 test('os modos atuais usam o tabuleiro classic', () => {
   for (const k of ['rush', 'normal', 'endless']) assert.strictEqual(BOARD.MODES[k].board, 'classic');
 });
+
+test('todo modo tem ícone e rótulo para os cartões da TV e do celular', () => {
+  for (const [k, m] of Object.entries(BOARD.MODES)) {
+    assert.ok(m.icon && m.label, k);
+  }
+});

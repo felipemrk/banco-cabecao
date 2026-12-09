@@ -3,3 +3,5 @@ cloudflared.exe
 save/
 .milagre/
 *.log
+.playwright-mcp/
+.superpowers/

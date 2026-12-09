@@ -1,6 +1,16 @@
 /* Código compartilhado entre /tv e /jogar: conexão, tabuleiro, sons e animações. */
 'use strict';
-const { SPACES, GROUPS, OWNABLE, MODES, PAWNS, PLAYER_COLORS, REACTIONS, RAILS, UTILS, money, groupSpaces } = window.BOARD;
+const { MODES, PAWNS, PLAYER_COLORS, REACTIONS, money } = window.BOARD;
+// O tabuleiro depende do modo: useBoard(modo) troca estas variáveis (ver boardFor em board.js).
+let BOARD_NOW = window.BOARD.boardFor('classic');
+let { SPACES, GROUPS, OWNABLE, RAILS, UTILS, groupSpaces } = BOARD_NOW;
+function useBoard(mode) {
+  const key = (MODES[mode] || MODES.normal).board;
+  if (BOARD_NOW.key === key) return false;
+  BOARD_NOW = window.BOARD.boardFor(key);
+  ({ SPACES, GROUPS, OWNABLE, RAILS, UTILS, groupSpaces } = BOARD_NOW);
+  return true;
+}
 
 const App = {
   state: null, info: null, offset: 0,
@@ -32,6 +42,7 @@ const socket = io({ auth: { hostKey } });
 socket.on('state', s => {
   App.offset = s.now - Date.now();
   const prev = App.state;
+  useBoard(s.mode);
   App.state = s;
   App.onState.forEach(f => f(s, prev));
   App.prevCash = Object.fromEntries(s.players.map(p => [p.id, p.cash]));
@@ -72,8 +83,8 @@ async function animateMove(fx, m) {
     const dir = how === 'back' ? -1 : 1;
     let pos = from;
     let guard = 0;
-    while (pos !== to && guard++ < 45) {
-      pos = (pos + dir + 40) % 40;
+    while (pos !== to && guard++ < BOARD_NOW.size + 5) {
+      pos = (pos + dir + BOARD_NOW.size) % BOARD_NOW.size;
       App.anim[id] = pos;
       renderAllPawns(id);
       Sound.play('step');
@@ -122,17 +133,8 @@ function onTick(fn) { tickers.add(fn); return () => tickers.delete(fn); }
 (function loop() { tickers.forEach(f => { try { f(serverNow()); } catch (e) { console.error(e); } }); requestAnimationFrame(loop); })();
 
 // ---------- tabuleiro ----------
-function gridPos(i) {
-  if (i === 0) return [11, 11];
-  if (i < 10) return [11, 11 - i];
-  if (i === 10) return [11, 1];
-  if (i < 20) return [11 - (i - 10), 1];
-  if (i === 20) return [1, 1];
-  if (i < 30) return [1, 1 + (i - 20)];
-  if (i === 30) return [1, 11];
-  return [1 + (i - 30), 11];
-}
-function sideOf(i) { if (i % 10 === 0) return 'corner'; if (i < 10) return 'b'; if (i < 20) return 'l'; if (i < 30) return 't'; return 'r'; }
+const gridPos = i => BOARD_NOW.gridPos(i);
+const sideOf = i => BOARD_NOW.sideOf(i);
 
 const boards = [];
 // Visão 2.5D (isométrica): só no desktop, e o jogador pode voltar ao tabuleiro plano.
@@ -142,6 +144,11 @@ const ISO_TILT = 52; // graus de inclinação da câmera
 
 function buildBoard(root, { mini = false, onCell = null, iso = false } = {}) {
   root.classList.add('board');
+  // a grade tem side+1 linhas e colunas; o miolo vai da linha 2 até --end
+  const span = BOARD_NOW.side - 1 + 3.2;
+  root.style.setProperty('--cols', BOARD_NOW.side - 1);
+  root.style.setProperty('--span', span);
+  root.style.setProperty('--end', BOARD_NOW.side + 1);
   if (mini) root.classList.add('mini');
   if (iso) { root.classList.add('iso'); root.parentElement.classList.add('isowrap'); }
   root.innerHTML = '';
@@ -189,8 +196,8 @@ function buildBoard(root, { mini = false, onCell = null, iso = false } = {}) {
       // diamante: largura = lado × 1,414; altura = lado × 1,414 × cos(inclinação), mais a espessura e os prédios
       size = Math.max(200, Math.min(w / (1.414 * 1.075), h * 0.95 / (1.414 * Math.cos(ISO_TILT * Math.PI / 180) * 1.075 + 0.1))) - 4;
     } else size = Math.max(200, mini || h <= 0 ? w : Math.min(w, h)) - 4;
-    // 12,2 unidades + 10 linhas de 1px + borda de 2px de cada lado
-    const u = ((size - 16) / 12.2) + 'px';
+    // span unidades + (side) linhas de 1px + borda de 2px de cada lado
+    const u = ((size - 16) / span) + 'px';
     root.style.setProperty('--u', u);
     if (iso) { par.style.setProperty('--u', u); root.style.setProperty('--pu', (parseFloat(u) * 1.45) + 'px'); }
   };
@@ -284,37 +291,37 @@ function isoModel(sp) {
   const off = sp.type === 'prop' ? (side === 'b' ? .34 : side === 'r' ? .28 : 0) : 0;
   const P = (a, b, wa, db, h, o) => horiz ? vbox(a, b + off, wa, db, h, o) : vbox(b + off, a, db, wa, h, o);
   const C = (fn, a, b, z, k) => horiz ? fn(a, b + off, z, k) : fn(b + off, a, z, k);
-  switch (sp.i) {
-    case 5: return P(.06, .2, .5, .3, .15, { c: '#e9eef2', cls: 'win', cw: '#7fc4ee' }) + P(.68, .28, .14, .14, .52, { c: '#dfe5ea' })
+  switch (sp.name) {
+    case 'Aeroporto de Fortaleza': return P(.06, .2, .5, .3, .15, { c: '#e9eef2', cls: 'win', cw: '#7fc4ee' }) + P(.68, .28, .14, .14, .52, { c: '#dfe5ea' })
       + P(.62, .22, .26, .26, .14, { z: .52, c: '#2f6f9f', cls: 'win', cw: W }) + P(.66, .26, .18, .18, .04, { z: .66, c: '#e9573f' });
-    case 15: return P(.06, .16, .32, .14, .13, { c: '#e4572e' }) + P(.06, .34, .32, .14, .13, { c: '#2e86de' }) + P(.06, .52, .32, .14, .13, { c: '#27ae60' })
+    case 'Porto do Pecém': return P(.06, .16, .32, .14, .13, { c: '#e4572e' }) + P(.06, .34, .32, .14, .13, { c: '#2e86de' }) + P(.06, .52, .32, .14, .13, { c: '#27ae60' })
       + P(.06, .25, .32, .14, .13, { z: .13, c: '#f4b400' })
       + [[.52, .16], [.86, .16], [.52, .5], [.86, .5]].map(([a, b]) => P(a, b, .06, .06, .58, { c: '#f39c12' })).join('')
       + P(.4, .28, .56, .12, .07, { z: .58, c: '#e67e22' });
-    case 25: return P(.05, .1, .05, .05, .32, { c: '#7f8c8d' }) + P(.9, .1, .05, .05, .32, { c: '#7f8c8d' }) + P(.02, .06, .96, .24, .05, { z: .32, c: '#e94f37' })
+    case 'Rodoviária': return P(.05, .1, .05, .05, .32, { c: '#7f8c8d' }) + P(.9, .1, .05, .05, .32, { c: '#7f8c8d' }) + P(.02, .06, .96, .24, .05, { z: .32, c: '#e94f37' })
       + P(.22, .4, .1, .2, .06, { c: '#222' }) + P(.66, .4, .1, .2, .06, { c: '#222' }) + P(.16, .4, .68, .2, .2, { z: .06, c: '#ffc531', cls: 'win', cw: '#3b5368' });
-    case 35: return P(.03, .18, .94, .42, .05, { c: '#9aa3ab' }) + P(.08, .29, .84, .2, .24, { z: .05, c: '#e23b3b', cls: 'win', cw: '#dff3ff' }) + P(.1, .31, .8, .16, .03, { z: .29, c: '#c9ced3' });
-    case 12: return [[.34, .19], [.61, .19], [.34, .46], [.61, .46]].map(([a, b]) => P(a, b, .05, .05, .36, { c: '#8795a1' })).join('')
+    case 'Metrô de Fortaleza': return P(.03, .18, .94, .42, .05, { c: '#9aa3ab' }) + P(.08, .29, .84, .2, .24, { z: .05, c: '#e23b3b', cls: 'win', cw: '#dff3ff' }) + P(.1, .31, .8, .16, .03, { z: .29, c: '#c9ced3' });
+    case 'Cagece': return [[.34, .19], [.61, .19], [.34, .46], [.61, .46]].map(([a, b]) => P(a, b, .05, .05, .36, { c: '#8795a1' })).join('')
       + P(.28, .13, .44, .44, .26, { z: .36, c: '#2e9bd6' }) + P(.33, .18, .34, .34, .05, { z: .62, c: '#1c6fa3' });
-    case 28: return P(.42, .26, .16, .16, .06, { c: '#b9c0c6' }) + P(.47, .31, .06, .06, .84, { z: .06, c: '#f4f6f7' }) + P(.44, .28, .12, .14, .08, { z: .9, c: '#e8ecef' })
+    case 'Parque Eólico': return P(.42, .26, .16, .16, .06, { c: '#b9c0c6' }) + P(.47, .31, .06, .06, .84, { z: .06, c: '#f4f6f7' }) + P(.44, .28, .12, .14, .08, { z: .9, c: '#e8ecef' })
       + (horiz ? vrotor(.5, .44, .94, .86) : vrotor(.44, .5, .94, .86));
     // propriedades cujo ícone é um lugar ou objeto
-    case 1: return P(.24, .14, .3, .24, .3, { c: '#8d8f92' }) + P(.56, .2, .2, .18, .17, { c: '#a1a3a6' }) + P(.3, .18, .16, .14, .13, { z: .3, c: '#7d7f82' });
-    case 3: return C(vcactus, .5, .25, 0, 1);
-    case 8: return C(vtree, .5, .25, 0, 1);
-    case 34: return C(vtree, .36, .26, 0, .9) + C(vtree, .7, .22, 0, .7);
-    case 14: return C(vpine, .5, .25, 0, 1);
-    case 23: return C(vpalm, .5, .25, 0, 1);
-    case 9: return P(.14, .16, .16, .16, .46, { c: '#fbe8c0' }) + P(.12, .14, .2, .2, .05, { z: .46, c: '#c0392b' }) + P(.21, .23, .025, .025, .12, { z: .51, c: '#f1c40f' })
+    case 'Quixadá': return P(.24, .14, .3, .24, .3, { c: '#8d8f92' }) + P(.56, .2, .2, .18, .17, { c: '#a1a3a6' }) + P(.3, .18, .16, .14, .13, { z: .3, c: '#7d7f82' });
+    case 'Crateús': return C(vcactus, .5, .25, 0, 1);
+    case 'Crato': return C(vtree, .5, .25, 0, 1);
+    case 'Cocó': return C(vtree, .36, .26, 0, .9) + C(vtree, .7, .22, 0, .7);
+    case 'Pacoti': return C(vpine, .5, .25, 0, 1);
+    case 'Caponga': return C(vpalm, .5, .25, 0, 1);
+    case 'Juazeiro do Norte': return P(.14, .16, .16, .16, .46, { c: '#fbe8c0' }) + P(.12, .14, .2, .2, .05, { z: .46, c: '#c0392b' }) + P(.21, .23, .025, .025, .12, { z: .51, c: '#f1c40f' })
       + P(.32, .14, .44, .24, .24, { c: '#fff3d6', cls: 'win', cw: '#8fb9d9' }) + P(.3, .12, .48, .28, .05, { z: .24, c: '#c0392b' });
-    case 11: return P(.14, .06, .72, .4, .12, { c: '#6aa35a' }) + P(.26, .12, .48, .28, .14, { z: .12, c: '#5c9350' }) + P(.37, .18, .26, .16, .14, { z: .26, c: '#8a8f8a' }) + P(.44, .22, .12, .08, .06, { z: .4, c: '#ffffff' });
-    case 21: return P(.12, .08, .56, .34, .1, { c: '#f6e3b4' }) + P(.22, .14, .32, .2, .1, { z: .1, c: '#f1d9a0' }) + P(.72, .2, .2, .2, .07, { c: '#f8ebc8' });
-    case 27: return P(.18, .08, .64, .38, .05, { c: '#e8e2d0' }) + [[.2, .1], [.75, .1], [.2, .39], [.75, .39], [.475, .39]].map(([a, b]) => P(a, b, .05, .05, .26, { z: .05, c: '#ffffff' })).join('')
+    case 'Tianguá': return P(.14, .06, .72, .4, .12, { c: '#6aa35a' }) + P(.26, .12, .48, .28, .14, { z: .12, c: '#5c9350' }) + P(.37, .18, .26, .16, .14, { z: .26, c: '#8a8f8a' }) + P(.44, .22, .12, .08, .06, { z: .4, c: '#ffffff' });
+    case 'Morro Branco': return P(.12, .08, .56, .34, .1, { c: '#f6e3b4' }) + P(.22, .14, .32, .2, .1, { z: .1, c: '#f1d9a0' }) + P(.72, .2, .2, .2, .07, { c: '#f8ebc8' });
+    case 'Centro': return P(.18, .08, .64, .38, .05, { c: '#e8e2d0' }) + [[.2, .1], [.75, .1], [.2, .39], [.75, .39], [.475, .39]].map(([a, b]) => P(a, b, .05, .05, .26, { z: .05, c: '#ffffff' })).join('')
       + P(.28, .16, .44, .2, .26, { z: .05, c: '#d9d2bd' }) + P(.18, .08, .64, .38, .06, { z: .31, c: '#cfc7ae' }) + P(.3, .16, .4, .22, .05, { z: .37, c: '#bdb59c' });
-    case 29: return P(.18, .14, .64, .26, .2, { c: '#f6c85f', cls: 'win', cw: '#ffffff' }) + P(.16, .12, .68, .3, .04, { z: .2, c: '#b03a2e' }) + P(.86, .3, .025, .025, .4, { c: '#ffffff' }) + P(.885, .3, .1, .02, .07, { z: .33, c: '#2fa84f' });
-    case 31: return P(.18, .12, .2, .2, .6, { c: '#5b8fb9', cls: 'win', cw: W }) + P(.42, .2, .18, .2, .4, { c: '#7aa7c7', cls: 'win', cw: W }) + P(.64, .1, .18, .22, .76, { c: '#3f6f94', cls: 'win', cw: W });
-    case 32: return P(.24, .12, .52, .26, .5, { c: '#f4d9b0', cls: 'win', cw: '#6aa9d8' }) + P(.22, .1, .56, .3, .04, { z: .5, c: '#e07b3a' }) + P(.42, .2, .16, .08, .1, { z: .54, c: '#e53935' });
-    case 37: return P(.16, .08, .68, .38, .04, { c: '#f3dfa2' }) + C(vpalm, .42, .26, .04, .85) + P(.62, .26, .14, .1, .06, { z: .04, c: '#8d8f92' });
+    case 'Henrique Jorge': return P(.18, .14, .64, .26, .2, { c: '#f6c85f', cls: 'win', cw: '#ffffff' }) + P(.16, .12, .68, .3, .04, { z: .2, c: '#b03a2e' }) + P(.86, .3, .025, .025, .4, { c: '#ffffff' }) + P(.885, .3, .1, .02, .07, { z: .33, c: '#2fa84f' });
+    case 'Aldeota': return P(.18, .12, .2, .2, .6, { c: '#5b8fb9', cls: 'win', cw: W }) + P(.42, .2, .18, .2, .4, { c: '#7aa7c7', cls: 'win', cw: W }) + P(.64, .1, .18, .22, .76, { c: '#3f6f94', cls: 'win', cw: W });
+    case 'Meireles': return P(.24, .12, .52, .26, .5, { c: '#f4d9b0', cls: 'win', cw: '#6aa9d8' }) + P(.22, .1, .56, .3, .04, { z: .5, c: '#e07b3a' }) + P(.42, .2, .16, .08, .1, { z: .54, c: '#e53935' });
+    case 'Canoa Quebrada': return P(.16, .08, .68, .38, .04, { c: '#f3dfa2' }) + C(vpalm, .42, .26, .04, .85) + P(.62, .26, .14, .1, .06, { z: .04, c: '#8d8f92' });
   }
   return '';
 }
@@ -496,6 +503,7 @@ const SPECIAL = {
   jail: 'Quem só está de passagem não sofre nada. Para sair: pague R$ 50, use a carta do jeitinho ou tire uma dupla (até 3 tentativas).',
   sorte: 'Tire uma carta de Sorte.',
   reves: 'Tire uma carta de Revés.',
+  mystery: 'Mistério: tire uma carta, que pode ser de Sorte ou de Revés.',
   parking: 'Uma parada na barraca. Nada acontece.',
   gotojail: 'Vá direto para a prisão, sem passar pelo Início.',
   profit: 'Receba R$ 200.',

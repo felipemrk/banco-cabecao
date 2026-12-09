@@ -45,7 +45,7 @@ function renderLobby(s) {
         <ul class="plist big">${s.players.map(p => `<li>${nameTag(p)}${p.connected ? '' : ' <span class="off">desconectado</span>'}${host ? ` <button class="x" data-rm="${p.id}" title="Remover">✖</button>` : ''}</li>`).join('') || '<li class="hint">Ninguém ainda…</li>'}</ul>
         <h3>Modo de jogo</h3>
         ${host ? `<div class="modes">${Object.entries(MODES).map(([k, v]) => `<div class="modecard ${s.mode === k ? 'sel' : ''}" data-card="${k}">
-            <div class="mc-t">${{ rush: '⚡', normal: '🎲', endless: '♾️' }[k]} ${v.label}</div>
+            <div class="mc-t">${v.icon} ${v.label}</div>
             <div class="mc-d">${v.turn ? `${v.turn} s por jogada` : 'Sem relógio por jogada'}</div>
             <div class="mc-b">${v.durations.map(d => `<button class="chip ${s.mode === k && s.duration === d ? 'on' : ''}" data-mode="${k}" data-dur="${d}">${d ? (d >= 60 ? d / 60 + 'h' : d + ' min') : 'Sem limite'}</button>`).join('')}</div>
           </div>`).join('')}</div>

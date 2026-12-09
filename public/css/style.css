@@ -194,13 +194,13 @@ body.jogar #app { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
 
 /* ---------- tabuleiro ---------- */
 .board {
-  --u: 50px;
+  --u: 50px; --cols: 9; --span: 12.2; --end: 11;
   box-sizing: content-box;
   display: grid;
-  grid-template-columns: calc(var(--u) * 1.6) repeat(9, var(--u)) calc(var(--u) * 1.6);
-  grid-template-rows: calc(var(--u) * 1.6) repeat(9, var(--u)) calc(var(--u) * 1.6);
-  width: calc(var(--u) * 12.2 + 10px);
-  height: calc(var(--u) * 12.2 + 10px);
+  grid-template-columns: calc(var(--u) * 1.6) repeat(var(--cols), var(--u)) calc(var(--u) * 1.6);
+  grid-template-rows: calc(var(--u) * 1.6) repeat(var(--cols), var(--u)) calc(var(--u) * 1.6);
+  width: calc(var(--u) * var(--span) + 10px);
+  height: calc(var(--u) * var(--span) + 10px);
   background: #c9b182;
   gap: 1px;
   border: 2px solid #b39b6c;
@@ -213,6 +213,7 @@ body.jogar #app { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
 .cell.t-go, .cell.t-jail, .cell.t-parking, .cell.t-gotojail { background: #ffe7b8; }
 .cell.t-sorte { background: #e8f8ec; }
 .cell.t-reves { background: #e7eefc; }
+.cell.t-mystery { background: #efe6fb; }
 .cell .band { position: absolute; }
 .side-b .band { top: 0; left: 0; right: 0; height: 21%; }
 .side-t .band { bottom: 0; left: 0; right: 0; height: 21%; }
@@ -265,7 +266,7 @@ body.jogar #app { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
 .board.mini .pawn { font-size: calc(var(--u) * .4); width: calc(var(--u) * .5); height: calc(var(--u) * .5); }
 
 .center {
-  grid-row: 2 / 11; grid-column: 2 / 11; position: relative;
+  grid-row: 2 / var(--end); grid-column: 2 / var(--end); position: relative;
   background:
     radial-gradient(circle at 50% 38%, rgba(255, 191, 71, .35), transparent 55%),
     linear-gradient(180deg, #fff4dc, #f3e1b6);
@@ -486,6 +487,7 @@ body.tv #app { height: 100vh; }
 .board.iso .cell.t-go, .board.iso .cell.t-jail, .board.iso .cell.t-parking, .board.iso .cell.t-gotojail { background: #ffe7b8; }
 .board.iso .cell.t-sorte { background: #e2f6e8; }
 .board.iso .cell.t-reves { background: #e3ebfc; }
+.board.iso .cell.t-mystery { background: #eadffa; }
 .board.iso .cell .own { display: none; }
 .board.iso .cell.owned { box-shadow: inset 0 0 0 calc(var(--u) * .08) var(--own); }
 .board.iso .cell.mortgaged .face, .board.iso .cell.mortgaged .mdl { opacity: .4; }
@@ -515,7 +517,7 @@ body.tv #app { height: 100vh; }
 
 /* chão: parque com avenida em volta */
 .board.iso .floor {
-  grid-row: 2 / 11; grid-column: 2 / 11; position: relative; transform-style: preserve-3d;
+  grid-row: 2 / var(--end); grid-column: 2 / var(--end); position: relative; transform-style: preserve-3d;
   background:
     radial-gradient(circle at 50% 50%, rgba(255, 255, 255, .22), transparent 55%),
     repeating-conic-gradient(#8fcf68 0 25%, #86c85f 0 50%) 0 0 / calc(var(--u) * 1.5) calc(var(--u) * 1.5);

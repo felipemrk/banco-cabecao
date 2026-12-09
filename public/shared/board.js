@@ -340,6 +340,7 @@
   // evenBuild: exige construção uniforme no grupo (no Rush fica desligada).
   const MODES = {
     rush: {
+      icon: "⚡",
       board: "classic",
       label: "Rush",
       turn: 15,
@@ -351,6 +352,7 @@
       evenBuild: false,
     },
     normal: {
+      icon: "🎲",
       board: "classic",
       label: "Normal",
       turn: 45,
@@ -362,6 +364,7 @@
       evenBuild: true,
     },
     endless: {
+      icon: "♾️",
       board: "classic",
       label: "Endless",
       turn: null,
@@ -373,6 +376,7 @@
       evenBuild: true,
     },
     objetivos: {
+      icon: "🎯",
       board: "grande",
       label: "Objetivos",
       safeLuck: true, // carta de Sorte nunca leva a propriedade de outro jogador (cobraria aluguel)
