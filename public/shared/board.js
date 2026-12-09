@@ -20,13 +20,13 @@
     price,
     rent,
   });
-  const SORTE = { type: "sorte", name: "Sorte", short: "Sorte", emoji: "🍀" };
-  const REVES = { type: "reves", name: "Revés", short: "Revés", emoji: "🌧️" };
+  // Casa Mistério: sorteia uma carta de Sorte ou de Revés (substitui as casas Sorte e Revés).
+  const MISTERIO = { type: "mystery", name: "Mistério", short: "Mistério", emoji: "❓" };
 
   const CLASSIC_LIST = [
     { type: "go", name: "Início", short: "Início", emoji: "🏁" },
     P("Quixadá", "Quixadá", "🪨", "sertao", 60, [2, 10, 30, 90, 160, 250]),
-    REVES,
+    MISTERIO,
     P("Crateús", "Crateús", "🌵", "sertao", 60, [4, 20, 60, 180, 320, 450]),
     { type: "tax", name: "Imposto de Renda", short: "Imposto", emoji: "💸" },
     {
@@ -37,7 +37,7 @@
       price: 200,
     },
     P("Barbalha", "Barbalha", "💦", "cariri", 100, [6, 30, 90, 270, 400, 550]),
-    SORTE,
+    MISTERIO,
     P("Crato", "Crato", "🌳", "cariri", 100, [6, 30, 90, 270, 400, 550]),
     P(
       "Juazeiro do Norte",
@@ -72,7 +72,7 @@
       price: 200,
     },
     P("Paracuru", "Paracuru", "🏄", "oeste", 180, [14, 70, 200, 550, 750, 950]),
-    REVES,
+    MISTERIO,
     P(
       "Icaraí de Amontada",
       "Icaraí",
@@ -96,7 +96,7 @@
       220,
       [18, 90, 250, 700, 875, 1050],
     ),
-    SORTE,
+    MISTERIO,
     P("Caponga", "Caponga", "🌴", "leste", 220, [18, 90, 250, 700, 875, 1050]),
     P("Fortim", "Fortim", "🦐", "leste", 240, [20, 100, 300, 750, 925, 1100]),
     {
@@ -152,7 +152,7 @@
       300,
       [26, 130, 390, 900, 1100, 1275],
     ),
-    REVES,
+    MISTERIO,
     P("Cocó", "Cocó", "🌳", "fortcaro", 320, [28, 150, 450, 1000, 1200, 1400]),
     {
       type: "rail",
@@ -161,7 +161,7 @@
       emoji: "🚇",
       price: 200,
     },
-    SORTE,
+    MISTERIO,
     P(
       "Canoa Quebrada",
       "Canoa",
@@ -266,7 +266,6 @@
   const G = (name, short, emoji, group, price) => P(name, short, emoji, group, price, RENT[price]);
   const RAIL = (name, short, emoji) => ({ type: "rail", name, short, emoji, price: 200 });
   const UTIL = (name, short, emoji) => ({ type: "util", name, short, emoji, price: 150 });
-  const MISTERIO = { type: "mystery", name: "Mistério", short: "Mistério", emoji: "❓" };
   const GRANDE_LIST = [
     { type: "go", name: "Início", short: "Início", emoji: "🏁" },
     G("Quixadá", "Quixadá", "🪨", "sertao", 60),                  // 1
@@ -337,9 +336,11 @@
   const { GROUPS, OWNABLE, RAILS, UTILS, groupSpaces } = BOARDS.classic;
   const CLASSIC_SPACES = BOARDS.classic.SPACES;
 
+  // safeLuck: a carta de Sorte nunca leva a propriedade de outro jogador (cobraria aluguel).
   // evenBuild: exige construção uniforme no grupo (no Rush fica desligada).
   const MODES = {
     rush: {
+      safeLuck: true,
       icon: "⚡",
       board: "classic",
       label: "Rush",
@@ -352,6 +353,7 @@
       evenBuild: false,
     },
     normal: {
+      safeLuck: true,
       icon: "🎲",
       board: "classic",
       label: "Normal",
@@ -364,6 +366,7 @@
       evenBuild: true,
     },
     endless: {
+      safeLuck: true,
       icon: "♾️",
       board: "classic",
       label: "Endless",
@@ -379,7 +382,7 @@
       icon: "🎯",
       board: "grande",
       label: "Objetivos",
-      safeLuck: true, // carta de Sorte nunca leva a propriedade de outro jogador (cobraria aluguel)
+      safeLuck: true,
       turn: 45,
       step: 170,
       dice: 850,

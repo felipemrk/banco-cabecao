@@ -14,7 +14,7 @@ O projeto não é um repositório git: onde um plano normal commitaria, aqui o p
 
 ## Global Constraints
 
-- Rush, Normal e Endless continuam jogando exatamente como hoje, no tabuleiro "classic" de 40 casas.
+- Rush, Normal e Endless continuam jogando como hoje, no tabuleiro "classic" de 40 casas, exceto: Jeri/Canoa trocados, as casas Sorte e Revés viram Mistério e vale a trava safeLuck (decisão do usuário, depois da Task 6).
 - Jeri e Canoa trocam de lugar nos dois tabuleiros: Canoa Quebrada fica na casa 37 (R$ 350, aluguéis `[35, 175, 500, 1100, 1300, 1500]`) e Jericoacoara na 39 (R$ 400, aluguéis `[50, 200, 600, 1400, 1700, 2000]`). A arte 3D e o emoji acompanham o nome.
 - Tabuleiro novo: 56 casas (14 por lado), chave `grande`, modo `objetivos`.
 - Cartas apontam casas por nome (`target: 'Aldeota'`), nunca por número.

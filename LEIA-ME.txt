@@ -21,10 +21,12 @@ MODOS
 - Endless: sem limite (vence quem sobrar sem falir).
 - Objetivos (em construção): tabuleiro maior, de 56 casas, com 11 grupos. Por enquanto
   joga com as regras do Normal; os objetivos secretos e as compras entre jogadores vêm nas próximas fases.
-  As casas de Sorte e Revés viram uma só, o Mistério: sai uma carta de Sorte ou de Revés.
-  Neste modo a carta de Sorte nunca leva a uma propriedade de outro jogador (seria pagar aluguel).
 Nos modos com tempo, ao acabar o relógio vence o maior patrimônio.
 O leilão dura sempre 15 s (cada lance reinicia o relógio).
+
+CASA MISTÉRIO (todos os modos)
+- No lugar das casas de Sorte e Revés existe uma só, o Mistério: sai uma carta de Sorte ou de Revés.
+- A carta de Sorte nunca leva a uma propriedade de outro jogador (seria pagar aluguel): ela é pulada.
 
 CONSTRUIR CASAS E HOTÉIS
 - Só dá para construir quando você CAI DE NOVO na sua própria propriedade, numa vez depois da compra.

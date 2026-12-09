@@ -38,7 +38,7 @@ Mantido do jogo atual: aluguel, prisão, cartas de Sorte e Revés, falência, hi
 
 **Objetivos:** sorteados na largada, de poucos tipos (X propriedades, um grupo completo, X de patrimônio). Secretos, como no War. Cada jogador vê só o próprio no celular. Sem barra de progresso, nem na TV nem no celular. A dificuldade é calibrada para a partida não se arrastar (ver "Deixado ao construtor").
 
-**Casa Mistério (só no tabuleiro novo):** substitui as casas Sorte e Revés. Ao cair nela, sorteia-se (50/50) o baralho de Sorte ou o de Revés e tira-se uma carta dele. Neste modo, uma carta de Sorte nunca leva o jogador a uma propriedade de outro jogador (nem à companhia mais próxima de outro dono), porque isso cobraria aluguel e não é sorte: essa carta é pulada no sorteio. As cartas de Revés não têm essa trava. Os modos atuais não mudam.
+**Casa Mistério (nos dois tabuleiros):** substitui as casas Sorte e Revés. Ao cair nela, sorteia-se (50/50) o baralho de Sorte ou o de Revés e tira-se uma carta dele. Em todos os modos, uma carta de Sorte nunca leva o jogador a uma propriedade de outro jogador (nem à companhia mais próxima de outro dono), porque isso cobraria aluguel e não é sorte: essa carta é pulada no sorteio. As cartas de Revés não têm essa trava. (Decisão do usuário: vale também para Rush, Normal e Endless.)
 
 **Compra de terreno livre:** só ao cair nele, pelo preço normal. O leilão continua como hoje.
 

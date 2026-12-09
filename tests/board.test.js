@@ -30,8 +30,8 @@ test('Jericoacoara ocupa a casa 39 por R$ 400 e é a propriedade mais cara', () 
   assert.strictEqual(jeri.price, max);
 });
 
-test('nomes de casas são únicos (exceto Sorte e Revés, que se repetem)', () => {
-  const names = classic().SPACES.filter(s => s.type !== 'sorte' && s.type !== 'reves').map(s => s.name);
+test('nomes de casas são únicos (exceto Mistério, que se repete)', () => {
+  const names = classic().SPACES.filter(s => s.type !== 'mystery').map(s => s.name);
   assert.strictEqual(new Set(names).size, names.length);
 });
 
@@ -70,4 +70,15 @@ test('todo modo tem ícone e rótulo para os cartões da TV e do celular', () =>
   for (const [k, m] of Object.entries(BOARD.MODES)) {
     assert.ok(m.icon && m.label, k);
   }
+});
+
+test('classic também usa a casa Mistério no lugar de Sorte e Revés', () => {
+  const b = classic();
+  assert.strictEqual(b.SPACES.filter(s => s.type === 'mystery').length, 6);
+  assert.strictEqual(b.SPACES.filter(s => s.type === 'sorte' || s.type === 'reves').length, 0);
+  assert.ok(b.SPACES.filter(s => s.type === 'mystery').every(s => s.name === 'Mistério'));
+});
+
+test('todos os modos têm a trava de sorte sem aluguel (safeLuck)', () => {
+  for (const [k, m] of Object.entries(BOARD.MODES)) assert.strictEqual(m.safeLuck, true, k);
 });

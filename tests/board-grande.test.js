@@ -97,5 +97,4 @@ test('modo objetivos usa o tabuleiro grande, com as regras do Normal', () => {
   for (const k of ['turn', 'step', 'dice', 'card', 'pad', 'evenBuild']) assert.strictEqual(m[k], BOARD.MODES.normal[k], k);
   assert.deepStrictEqual(m.durations, [60, 120]);
   assert.strictEqual(m.safeLuck, true);
-  for (const k of ['rush', 'normal', 'endless']) assert.ok(!BOARD.MODES[k].safeLuck, k);
 });

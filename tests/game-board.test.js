@@ -178,10 +178,21 @@ test('Revés não tem a trava: a carta de Quixadá sai mesmo com dono', () => {
   assert.strictEqual(tirar(g, p, 'reves', cartaDe('reves', 'Quixadá'))[0].e.target, 'Quixadá');
 });
 
-test('sem safeLuck (modos atuais) a carta de Sorte sai mesmo com dono', () => {
+test('o Normal também pula a carta de Sorte que cobraria aluguel', () => {
   const { g, p, q } = comOutroJogador('normal');
   g.s.props[classic.indexOf('Jericoacoara')].owner = q.id;
-  assert.strictEqual(tirar(g, p, 'sorte', cartaDe('sorte', 'Jericoacoara'))[0].e.target, 'Jericoacoara');
+  const aplicadas = tirar(g, p, 'sorte', cartaDe('sorte', 'Jericoacoara'));
+  assert.notStrictEqual(aplicadas[0].e.target, 'Jericoacoara');
+});
+
+test('casa Mistério sorteia os dois baralhos também no classic', () => {
+  const { g, p } = setup('normal');
+  p.pos = classic.SPACES.findIndex(s => s.type === 'mystery');
+  g.s.status = 'playing';
+  const decks = new Set();
+  g.drawCard = (pl, deck) => decks.add(deck);
+  for (let n = 0; n < 200; n++) Game.prototype.resolveLanding.call(g, p);
+  assert.deepStrictEqual([...decks].sort(), ['reves', 'sorte']);
 });
 
 // ---------- achados da revisão independente ----------
