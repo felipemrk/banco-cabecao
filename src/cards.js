@@ -1,11 +1,13 @@
 // Cartas de Sorte e Revés. Efeitos do jogo original, textos cearenses.
-// Índices de casas: 0 Início, 1 Quixadá, 5 Aeroporto, 31 Aldeota, 35 Metrô, 37 Jericoacoara.
+// As cartas de movimento apontam a casa pelo NOME (o mesmo de board.js), não pelo número:
+// assim a mesma carta serve a qualquer tabuleiro. Carta cujo destino não existe no
+// tabuleiro do modo não entra no baralho (ver deckIndexes).
 const sorte = [
-  { text: 'O Fortal chegou: vá direto ao Início!', desc: 'Avance até o Início e receba R$ 200', e: { type: 'moveTo', target: 0 } },
-  { text: 'Convite para o réveillon em Jeri!', desc: 'Avance até Jericoacoara', e: { type: 'moveTo', target: 37 } },
-  { text: 'Seu primo te chamou para morar na Aldeota.', desc: 'Avance até Aldeota', e: { type: 'moveTo', target: 31 } },
-  { text: 'Voo promocional saindo de Fortaleza!', desc: 'Avance até o Aeroporto', e: { type: 'moveTo', target: 5 } },
-  { text: 'Bora de metrô, que o trânsito está parado.', desc: 'Avance até o Metrô', e: { type: 'moveTo', target: 35 } },
+  { text: 'O Fortal chegou: vá direto ao Início!', desc: 'Avance até o Início e receba R$ 200', e: { type: 'moveTo', target: 'Início' } },
+  { text: 'Convite para o réveillon em Jeri!', desc: 'Avance até Jericoacoara', e: { type: 'moveTo', target: 'Jericoacoara' } },
+  { text: 'Seu primo te chamou para morar na Aldeota.', desc: 'Avance até Aldeota', e: { type: 'moveTo', target: 'Aldeota' } },
+  { text: 'Voo promocional saindo de Fortaleza!', desc: 'Avance até o Aeroporto', e: { type: 'moveTo', target: 'Aeroporto de Fortaleza' } },
+  { text: 'Bora de metrô, que o trânsito está parado.', desc: 'Avance até o Metrô', e: { type: 'moveTo', target: 'Metrô de Fortaleza' } },
   { text: 'Ligação de água cortada, hora de resolver.', desc: 'Avance até a companhia mais próxima. Se tiver dono, pague 10x os dados', e: { type: 'nearestUtil' } },
   { text: 'A jangada voltou cheia de lagosta!', desc: 'Receba R$ 100', e: { type: 'money', amount: 100 } },
   { text: 'Seu cajueiro deu safra recorde.', desc: 'Receba R$ 50', e: { type: 'money', amount: 50 } },
@@ -32,10 +34,20 @@ const reves = [
   { text: 'A seca bateu no sertão.', desc: 'Pague R$ 100', e: { type: 'money', amount: -100 } },
   { text: 'O ingresso do show saiu caro.', desc: 'Pague R$ 50', e: { type: 'money', amount: -50 } },
   { text: 'A conta de luz estourou.', desc: 'Pague R$ 100', e: { type: 'money', amount: -100 } },
-  { text: 'Perdeu o ônibus na Rodoviária.', desc: 'Vá até Quixadá. Se passar pelo Início, receba R$ 200', e: { type: 'moveTo', target: 1 } },
+  { text: 'Perdeu o ônibus na Rodoviária.', desc: 'Vá até Quixadá. Se passar pelo Início, receba R$ 200', e: { type: 'moveTo', target: 'Quixadá' } },
   { text: 'A feira te levou o salário.', desc: 'Pague R$ 20', e: { type: 'money', amount: -20 } },
   { text: 'Festa em casa e a vizinhança reclamou.', desc: 'Pague R$ 10 a cada jogador', e: { type: 'toEach', amount: 10 } },
   { text: 'O jeitinho te salvou de novo.', desc: 'Saia livre da prisão (guarde a carta)', e: { type: 'jailFree' } },
 ];
 
-module.exports = { sorte, reves };
+// Índice da casa de destino de uma carta moveTo no tabuleiro dado (-1 se não existe).
+const targetIndex = (board, card) => board.indexOf(card.e.target);
+
+// Índices (na lista completa de cartas do baralho) das cartas jogáveis neste tabuleiro.
+// Os baralhos salvos guardam índices dessa lista completa, por isso ela nunca é reordenada.
+function deckIndexes(board, deck) {
+  const list = deck === 'sorte' ? sorte : reves;
+  return list.flatMap((c, i) => (c.e.type !== 'moveTo' || targetIndex(board, c) >= 0 ? [i] : []));
+}
+
+module.exports = { sorte, reves, targetIndex, deckIndexes };
