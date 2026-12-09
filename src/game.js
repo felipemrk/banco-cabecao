@@ -236,8 +236,8 @@ class Game {
     switch (cmd && cmd.type) {
       case 'mode': {
         if (s.status !== 'lobby') return 'Só dá para mudar o modo no saguão';
+        if (!Object.hasOwn(MODES, cmd.mode)) return 'Modo inválido';
         const m = MODES[cmd.mode];
-        if (!m) return 'Modo inválido';
         s.mode = cmd.mode;
         Object.assign(s, this.layout(cmd.mode));
         s.duration = m.durations.includes(Number(cmd.duration)) ? Number(cmd.duration) : m.durations[0];
@@ -528,7 +528,7 @@ class Game {
     const from = p.pos;
     p.pos = this.board.jail; p.inJail = true; p.jailTurns = 0; p.doubles = 0;
     s.extraRoll = false;
-    this.onFx({ type: 'move', id: p.id, from, to: 10, how: 'jump' });
+    this.onFx({ type: 'move', id: p.id, from, to: this.board.jail, how: 'jump' });
     this.onFx({ type: 'jail', id: p.id });
     this.log(`🚔 ${p.pawn} ${p.name} foi preso dentro de uma comunidade no Bom Jardim!`, 'bad');
   }
@@ -796,10 +796,14 @@ class Game {
   drawCard(p, deck) {
     const s = this.s;
     const d = s.decks[deck];
-    // Com safeLuck, a carta de Sorte que cobraria aluguel é pulada (continua no baralho).
+    // Com safeLuck, a carta de Sorte que cobraria aluguel é pulada: as cartas puladas vão para o
+    // fundo do baralho (e não ficam no topo, esperando o dono da propriedade tirá-las).
+    // Se TODAS cobrassem aluguel (não acontece: há cartas de dinheiro), sai a do topo.
     let at = this.mode().safeLuck && deck === 'sorte' ? d.findIndex(i => !this.cardCostsRent(p, CARDS.sorte[i])) : 0;
     if (at < 0) at = 0;
-    const idx = d.splice(at, 1)[0];
+    const skipped = d.splice(0, at);
+    const idx = d.shift();
+    d.push(...skipped);
     const card = CARDS[deck][idx];
     if (card.e.type !== 'jailFree') d.push(idx);
     else p.jailCards.push({ deck, idx });

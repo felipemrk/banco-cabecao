@@ -183,3 +183,41 @@ test('sem safeLuck (modos atuais) a carta de Sorte sai mesmo com dono', () => {
   g.s.props[classic.indexOf('Jericoacoara')].owner = q.id;
   assert.strictEqual(tirar(g, p, 'sorte', cartaDe('sorte', 'Jericoacoara'))[0].e.target, 'Jericoacoara');
 });
+
+// ---------- achados da revisão independente ----------
+test('ir preso anima o peão até a prisão do tabuleiro, não até a casa 10', () => {
+  for (const [mode, jail] of [['objetivos', 14], ['normal', 10]]) {
+    const { g, p } = setup(mode);
+    const fxs = [];
+    g.onFx = fx => fxs.push(fx);
+    p.pos = 42 % g.board.size;
+    g.goToJail(p);
+    const mv = fxs.find(f => f.type === 'move' && f.how === 'jump');
+    assert.ok(mv, mode);
+    assert.strictEqual(mv.to, jail, mode);
+  }
+});
+
+test('com safeLuck, a carta pulada vai para o fundo do baralho (não fica no topo para o dono)', () => {
+  const { g, p, q } = comOutroJogador('objetivos');
+  const jeri = cartaDe('sorte', 'Jericoacoara');
+  g.s.props[grande.indexOf('Jericoacoara')].owner = q.id;
+  tirar(g, p, 'sorte', jeri);
+  assert.ok(g.s.decks.sorte.includes(jeri));
+  assert.notStrictEqual(g.s.decks.sorte[0], jeri);
+});
+
+test('comando de modo recusa nomes que não são modos (constructor, toString)', () => {
+  const { g } = setup('normal');
+  for (const nome of ['constructor', 'toString', '__proto__', 'nada']) {
+    assert.strictEqual(g.host({ type: 'mode', mode: nome }), 'Modo inválido', nome);
+    assert.strictEqual(g.s.mode, 'normal', nome);
+  }
+});
+
+test('publicState funciona no tabuleiro grande', () => {
+  const { g, p } = setup('objetivos');
+  const pub = g.publicState();
+  assert.strictEqual(pub.players[0].worth, START_CASH);
+  assert.strictEqual(pub.mode, 'objetivos');
+});

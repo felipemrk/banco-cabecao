@@ -194,13 +194,13 @@ body.jogar #app { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
 
 /* ---------- tabuleiro ---------- */
 .board {
-  --u: 50px; --cols: 9; --span: 12.2; --end: 11;
+  --u: 50px; --cols: 9; --span: 12.2; --end: 11; --gaps: 10;
   box-sizing: content-box;
   display: grid;
   grid-template-columns: calc(var(--u) * 1.6) repeat(var(--cols), var(--u)) calc(var(--u) * 1.6);
   grid-template-rows: calc(var(--u) * 1.6) repeat(var(--cols), var(--u)) calc(var(--u) * 1.6);
-  width: calc(var(--u) * var(--span) + 10px);
-  height: calc(var(--u) * var(--span) + 10px);
+  width: calc(var(--u) * var(--span) + var(--gaps) * 1px);
+  height: calc(var(--u) * var(--span) + var(--gaps) * 1px);
   background: #c9b182;
   gap: 1px;
   border: 2px solid #b39b6c;

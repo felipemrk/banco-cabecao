@@ -136,7 +136,7 @@ function onTick(fn) { tickers.add(fn); return () => tickers.delete(fn); }
 const gridPos = i => BOARD_NOW.gridPos(i);
 const sideOf = i => BOARD_NOW.sideOf(i);
 
-const boards = [];
+let boards = [];
 // Visão 2.5D (isométrica): só no desktop, e o jogador pode voltar ao tabuleiro plano.
 function isoAllowed() { return window.innerWidth >= 900 && LS.get('bc_iso') !== false; }
 function setIso(on) { LS.set('bc_iso', !!on); }
@@ -146,9 +146,11 @@ function buildBoard(root, { mini = false, onCell = null, iso = false } = {}) {
   root.classList.add('board');
   // a grade tem side+1 linhas e colunas; o miolo vai da linha 2 até --end
   const span = BOARD_NOW.side - 1 + 3.2;
+  const BOARD_GAPS = BOARD_NOW.side; // há side linhas de 1px entre as side+1 trilhas
   root.style.setProperty('--cols', BOARD_NOW.side - 1);
   root.style.setProperty('--span', span);
   root.style.setProperty('--end', BOARD_NOW.side + 1);
+  root.style.setProperty('--gaps', BOARD_NOW.side);
   if (mini) root.classList.add('mini');
   if (iso) { root.classList.add('iso'); root.parentElement.classList.add('isowrap'); }
   root.innerHTML = '';
@@ -186,6 +188,7 @@ function buildBoard(root, { mini = false, onCell = null, iso = false } = {}) {
     center = hud;
   }
   const b = { root, cells, center, mini, iso, pawnEls: {} };
+  boards = boards.filter(x => x.root.isConnected); // descarta tabuleiros de partidas anteriores (outro tamanho)
   boards.push(b);
   const fit = () => {
     const par = root.parentElement, cs = getComputedStyle(par);
@@ -197,7 +200,7 @@ function buildBoard(root, { mini = false, onCell = null, iso = false } = {}) {
       size = Math.max(200, Math.min(w / (1.414 * 1.075), h * 0.95 / (1.414 * Math.cos(ISO_TILT * Math.PI / 180) * 1.075 + 0.1))) - 4;
     } else size = Math.max(200, mini || h <= 0 ? w : Math.min(w, h)) - 4;
     // span unidades + (side) linhas de 1px + borda de 2px de cada lado
-    const u = ((size - 16) / span) + 'px';
+    const u = ((size - (BOARD_GAPS + 6)) / span) + 'px';
     root.style.setProperty('--u', u);
     if (iso) { par.style.setProperty('--u', u); root.style.setProperty('--pu', (parseFloat(u) * 1.45) + 'px'); }
   };
@@ -438,7 +441,9 @@ function renderPawns(b, s, hopId) {
     el.classList.toggle('jailed', !!p.inJail);
     el.title = p.name;
     const pos = App.anim[p.id] !== undefined ? App.anim[p.id] : p.pos;
-    const box = b.cells[pos].querySelector('.pawns');
+    const cell = b.cells[pos];
+    if (!cell) continue; // posição fora deste tabuleiro (ex.: tabuleiro de outro modo)
+    const box = cell.querySelector('.pawns');
     if (el.parentElement !== box) {
       box.appendChild(el);
       if (hopId === p.id) { el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); }
