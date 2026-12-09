@@ -19,6 +19,8 @@ MODOS
 - Rush: 15 ou 30 min, 15 s por jogada.
 - Normal: 1h ou 2h, 45 s por jogada.
 - Endless: sem limite (vence quem sobrar sem falir).
+- Objetivos (em construção): tabuleiro maior, de 56 casas, com 11 grupos. Por enquanto
+  joga com as regras do Normal; os objetivos secretos e as compras entre jogadores vêm nas próximas fases.
 Nos modos com tempo, ao acabar o relógio vence o maior patrimônio.
 O leilão dura sempre 15 s (cada lance reinicia o relógio).
 
