@@ -566,6 +566,7 @@ class Game {
         this.log(`🤑 ${p.name} recebeu ${money(200)} de Lucros ou Dividendos`, 'good');
         return this.post();
       case 'sorte': case 'reves': return this.drawCard(p, sp.type);
+      case 'mystery': return this.drawCard(p, crypto.randomInt(2) ? 'sorte' : 'reves');
       case 'gotojail': this.goToJail(p); return this.post();
       default: return this.post();
     }
@@ -779,10 +780,26 @@ class Game {
   }
 
   // ---------- cartas ----------
+  nearestUtil(p) {
+    const size = this.board.size;
+    return this.board.UTILS.slice().sort((a, b) => ((a - p.pos + size) % size) - ((b - p.pos + size) % size))[0];
+  }
+
+  // A carta leva o jogador a uma propriedade de outro dono (que cobraria aluguel)?
+  cardCostsRent(p, card) {
+    const e = card.e;
+    const target = e.type === 'moveTo' ? CARDS.targetIndex(this.board, card) : e.type === 'nearestUtil' ? this.nearestUtil(p) : -1;
+    const pr = this.s.props[target];
+    return !!pr && !!pr.owner && pr.owner !== p.id && !pr.mortgaged;
+  }
+
   drawCard(p, deck) {
     const s = this.s;
     const d = s.decks[deck];
-    const idx = d.shift();
+    // Com safeLuck, a carta de Sorte que cobraria aluguel é pulada (continua no baralho).
+    let at = this.mode().safeLuck && deck === 'sorte' ? d.findIndex(i => !this.cardCostsRent(p, CARDS.sorte[i])) : 0;
+    if (at < 0) at = 0;
+    const idx = d.splice(at, 1)[0];
     const card = CARDS[deck][idx];
     if (card.e.type !== 'jailFree') d.push(idx);
     else p.jailCards.push({ deck, idx });
@@ -798,8 +815,7 @@ class Game {
     switch (e.type) {
       case 'moveTo': return this.moveTo(p, CARDS.targetIndex(this.board, card));
       case 'nearestUtil': {
-        const size = this.board.size;
-        const target = this.board.UTILS.slice().sort((a, b) => ((a - p.pos + size) % size) - ((b - p.pos + size) % size))[0];
+        const target = this.nearestUtil(p);
         s.cardUtil = true;
         return this.moveTo(p, target);
       }

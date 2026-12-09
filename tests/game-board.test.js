@@ -107,3 +107,79 @@ test('companhia mais próxima é medida no tamanho do tabuleiro', () => {
   g.applyCard(p, { e: { type: 'nearestUtil' } }, 'sorte', 0);
   assert.strictEqual(p.pos, grande.indexOf('Parque Eólico'));
 });
+
+// ---------- Mistério e sorte sem aluguel ----------
+function comOutroJogador(mode) {
+  const { g, p } = setup(mode);
+  const q = g.newPlayer('Bia', '🦀');
+  g.s.players.push(q);
+  return { g, p, q };
+}
+const cartaDe = (deck, target) => CARDS[deck].findIndex(c => c.e.target === target);
+const dinheiro = deck => CARDS[deck].findIndex(c => c.e.type === 'money' && c.e.amount > 0);
+// Põe a carta no topo do baralho (seguida de uma carta de dinheiro) e tira uma carta.
+function tirar(g, p, deck, idx) {
+  g.s.decks[deck] = [idx, dinheiro(deck), ...g.s.decks[deck].filter(i => i !== idx && i !== dinheiro(deck))];
+  const aplicadas = [];
+  g.applyCard = (pl, card) => aplicadas.push(card);
+  g.drawCard(p, deck);
+  return aplicadas;
+}
+
+test('casa Mistério sorteia o baralho de Sorte ou o de Revés', () => {
+  const { g, p } = setup('objetivos');
+  const mist = grande.SPACES.findIndex(s => s.type === 'mystery');
+  g.s.status = 'playing';
+  p.pos = mist;
+  const decks = new Set();
+  g.drawCard = (pl, deck) => decks.add(deck);
+  for (let n = 0; n < 200; n++) Game.prototype.resolveLanding.call(g, p);
+  assert.deepStrictEqual([...decks].sort(), ['reves', 'sorte']);
+});
+
+test('com safeLuck, carta de Sorte para propriedade de outro jogador é pulada e fica no baralho', () => {
+  const { g, p, q } = comOutroJogador('objetivos');
+  const jeri = cartaDe('sorte', 'Jericoacoara');
+  g.s.props[grande.indexOf('Jericoacoara')].owner = q.id;
+  const aplicadas = tirar(g, p, 'sorte', jeri);
+  assert.strictEqual(aplicadas.length, 1);
+  assert.notStrictEqual(aplicadas[0].e.target, 'Jericoacoara');
+  assert.ok(g.s.decks.sorte.includes(jeri));
+});
+
+test('com safeLuck, a carta sai se a propriedade é livre, é do próprio jogador ou está hipotecada', () => {
+  const jeri = cartaDe('sorte', 'Jericoacoara');
+  const i = grande.indexOf('Jericoacoara');
+  let { g, p, q } = comOutroJogador('objetivos');
+  assert.strictEqual(tirar(g, p, 'sorte', jeri)[0].e.target, 'Jericoacoara');
+  ({ g, p, q } = comOutroJogador('objetivos'));
+  g.s.props[i].owner = p.id;
+  assert.strictEqual(tirar(g, p, 'sorte', jeri)[0].e.target, 'Jericoacoara');
+  ({ g, p, q } = comOutroJogador('objetivos'));
+  g.s.props[i].owner = q.id; g.s.props[i].mortgaged = true;
+  assert.strictEqual(tirar(g, p, 'sorte', jeri)[0].e.target, 'Jericoacoara');
+});
+
+test('com safeLuck, a companhia mais próxima de outro dono bloqueia a carta, mas só se for a mais próxima', () => {
+  const util = CARDS.sorte.findIndex(c => c.e.type === 'nearestUtil');
+  let { g, p, q } = comOutroJogador('objetivos');
+  p.pos = 30; // a mais próxima é o Parque Eólico
+  g.s.props[grande.indexOf('Parque Eólico')].owner = q.id;
+  assert.notStrictEqual(tirar(g, p, 'sorte', util)[0].e.type, 'nearestUtil');
+  ({ g, p, q } = comOutroJogador('objetivos'));
+  p.pos = 30;
+  g.s.props[grande.indexOf('Cagece')].owner = q.id; // a outra, mais longe
+  assert.strictEqual(tirar(g, p, 'sorte', util)[0].e.type, 'nearestUtil');
+});
+
+test('Revés não tem a trava: a carta de Quixadá sai mesmo com dono', () => {
+  const { g, p, q } = comOutroJogador('objetivos');
+  g.s.props[grande.indexOf('Quixadá')].owner = q.id;
+  assert.strictEqual(tirar(g, p, 'reves', cartaDe('reves', 'Quixadá'))[0].e.target, 'Quixadá');
+});
+
+test('sem safeLuck (modos atuais) a carta de Sorte sai mesmo com dono', () => {
+  const { g, p, q } = comOutroJogador('normal');
+  g.s.props[classic.indexOf('Jericoacoara')].owner = q.id;
+  assert.strictEqual(tirar(g, p, 'sorte', cartaDe('sorte', 'Jericoacoara'))[0].e.target, 'Jericoacoara');
+});

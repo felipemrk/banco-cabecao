@@ -114,6 +114,10 @@ O projeto não é um repositório git: onde um plano normal commitaria, aqui o p
 - [ ] **Step 4:** `npm test`; esperado: verde.
 - [ ] **Step 5: Checkpoint.**
 
+### Task 6: Casa Mistério e sorte sem aluguel (feita antes da Task 5)
+
+Tipo de casa `mystery` (nome `Mistério`, só no tabuleiro grande, 10 casas no lugar de Sorte e Revés); `MODES.objetivos.safeLuck = true`; `drawCard` pula carta de Sorte que cobraria aluguel quando `safeLuck`. Testes em `tests/board-grande.test.js` e `tests/game-board.test.js`. O front (estilo e texto da casa) entra na Task 5.
+
 ### Task 5: Front desenha o tabuleiro do modo
 
 **Files:**

@@ -266,16 +266,17 @@
   const G = (name, short, emoji, group, price) => P(name, short, emoji, group, price, RENT[price]);
   const RAIL = (name, short, emoji) => ({ type: "rail", name, short, emoji, price: 200 });
   const UTIL = (name, short, emoji) => ({ type: "util", name, short, emoji, price: 150 });
+  const MISTERIO = { type: "mystery", name: "Mistério", short: "Mistério", emoji: "❓" };
   const GRANDE_LIST = [
     { type: "go", name: "Início", short: "Início", emoji: "🏁" },
     G("Quixadá", "Quixadá", "🪨", "sertao", 60),                  // 1
-    REVES,
+    MISTERIO,
     G("Crateús", "Crateús", "🌵", "sertao", 60),
     G("Canindé", "Canindé", "🙏", "sertao", 80),
     { type: "tax", name: "Imposto de Renda", short: "Imposto", emoji: "💸" },
     RAIL("Aeroporto de Fortaleza", "Aeroporto", "✈️"),            // 6
     G("Morada Nova", "Morada Nova", "🌾", "jaguar", 80),
-    SORTE,
+    MISTERIO,
     G("Russas", "Russas", "🍍", "jaguar", 80),
     G("Limoeiro do Norte", "Limoeiro", "🥭", "jaguar", 100),
     G("Barbalha", "Barbalha", "💦", "cariri", 100),               // 11
@@ -290,15 +291,15 @@
     G("Pacoti", "Pacoti", "🌲", "serra", 160),
     G("Baturité", "Baturité", "🍃", "serra", 180),
     RAIL("Porto do Pecém", "Pecém", "🚢"),
-    REVES,
+    MISTERIO,
     G("Paracuru", "Paracuru", "🏄", "oeste", 180),                // 24
     G("Trairi", "Trairi", "🐚", "oeste", 180),
-    SORTE,
+    MISTERIO,
     G("Icaraí de Amontada", "Icaraí", "🪁", "oeste", 200),
     { type: "parking", name: "Parada Livre", short: "Parada Livre", emoji: "🍹" }, // 28
     G("Cumbuco", "Cumbuco", "⚓", "oeste", 200),
     G("Morro Branco", "Morro Branco", "🏜️", "leste", 220),        // 30
-    SORTE,
+    MISTERIO,
     G("Caponga", "Caponga", "🌴", "leste", 220),
     G("Fortim", "Fortim", "🦐", "leste", 240),
     RAIL("Rodoviária", "Rodoviária", "🚌"),
@@ -306,22 +307,22 @@
     G("Centro", "Centro", "🏛️", "fortmed", 260),
     UTIL("Parque Eólico", "Eólico", "🌬️"),
     G("Henrique Jorge", "H. Jorge", "🎓", "fortmed", 280),
-    REVES,
+    MISTERIO,
     G("Aldeota", "Aldeota", "🏙️", "fortcaro", 300),               // 40
     G("Meireles", "Meireles", "🏨", "fortcaro", 300),
     { type: "gotojail", name: "Vá para a prisão", short: "Vá preso", emoji: "👮" }, // 42
     G("Cocó", "Cocó", "🌳", "fortcaro", 320),
     G("Praia do Futuro", "Futuro", "🏖️", "orla", 320),            // 44
-    SORTE,
+    MISTERIO,
     G("Praia de Iracema", "Iracema", "🌇", "orla", 320),
     RAIL("Metrô de Fortaleza", "Metrô", "🚇"),
     G("Mucuripe", "Mucuripe", "⛵", "orla", 350),
-    REVES,
-    SORTE,
+    MISTERIO,
+    MISTERIO,
     G("Camocim", "Camocim", "🦞", "topo", 350),                   // 51
     { type: "profit", name: "Lucros ou Dividendos", short: "Lucros", emoji: "🤑" },
     G("Canoa Quebrada", "Canoa", "🏝️", "topo", 350),
-    SORTE,
+    MISTERIO,
     G("Jericoacoara", "Jeri", "🌅", "topo", 400),                 // 55
   ];
 
@@ -374,6 +375,7 @@
     objetivos: {
       board: "grande",
       label: "Objetivos",
+      safeLuck: true, // carta de Sorte nunca leva a propriedade de outro jogador (cobraria aluguel)
       turn: 45,
       step: 170,
       dice: 850,

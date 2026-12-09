@@ -30,8 +30,8 @@ test('gridPos e sideOf do grande (grade 15x15)', () => {
   assert.strictEqual(g.sideOf(50), 'r');
 });
 
-test('nomes únicos, exceto Sorte e Revés', () => {
-  const names = g.SPACES.filter(s => s.type !== 'sorte' && s.type !== 'reves').map(s => s.name);
+test('nomes únicos, exceto Mistério (que se repete)', () => {
+  const names = g.SPACES.filter(s => s.type !== 'mystery').map(s => s.name);
   assert.strictEqual(new Set(names).size, names.length);
 });
 
@@ -48,8 +48,10 @@ test('entre 11 e 12 grupos, cada um com 3 ou 4 propriedades', () => {
 test('composição das casas especiais', () => {
   assert.strictEqual(count('rail'), 4);
   assert.strictEqual(count('util'), 2);
-  assert.ok(count('sorte') >= 6);
-  assert.ok(count('reves') >= 4);
+  assert.strictEqual(count('mystery'), 10);
+  assert.strictEqual(count('sorte'), 0);
+  assert.strictEqual(count('reves'), 0);
+  assert.ok(g.SPACES.filter(s => s.type === 'mystery').every(s => s.name === 'Mistério'));
   assert.strictEqual(count('tax'), 1);
   assert.strictEqual(count('profit'), 1);
 });
@@ -94,4 +96,6 @@ test('modo objetivos usa o tabuleiro grande, com as regras do Normal', () => {
   assert.strictEqual(m.label, 'Objetivos');
   for (const k of ['turn', 'step', 'dice', 'card', 'pad', 'evenBuild']) assert.strictEqual(m[k], BOARD.MODES.normal[k], k);
   assert.deepStrictEqual(m.durations, [60, 120]);
+  assert.strictEqual(m.safeLuck, true);
+  for (const k of ['rush', 'normal', 'endless']) assert.ok(!BOARD.MODES[k].safeLuck, k);
 });
