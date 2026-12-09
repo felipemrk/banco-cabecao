@@ -6,7 +6,8 @@ const crypto = require('crypto');
 const B = require('../public/shared/board');
 const CARDS = require('./cards');
 
-const { SPACES, OWNABLE, RAILS, UTILS, groupSpaces, MODES, PAWNS, money } = B;
+const { MODES, PAWNS, money } = B;
+const boardOf = mode => B.boardFor(MODES[mode].board);
 
 const START_CASH = 1500;
 const GO_SALARY = 200;
@@ -39,17 +40,26 @@ class Game {
 
   // ---------- estado ----------
   freshState(players, mode, duration) {
-    const props = {};
-    for (const i of OWNABLE) props[i] = { owner: null, level: 0, mortgaged: false, since: 0, landed: -1 };
+    const { props, decks } = this.layout(mode);
     return {
       status: 'lobby', mode, duration, players, order: [], turn: 0,
       phase: null, deadline: null, endsAt: null, paused: false, pausedClock: null, pausedPhase: null,
       dice: null, extraRoll: false, cardUtil: false,
       pending: null, auction: null, debt: null,
       houses: 32, hotels: 12, props, turnCount: 0, builtTurn: -1,
-      decks: { sorte: shuffle([...CARDS.sorte.keys()]), reves: shuffle([...CARDS.reves.keys()]) },
+      decks,
       feed: [], lastCard: null, results: null, startedAt: null, seq: 0,
     };
+  }
+
+  // Propriedades e baralhos de um modo: dependem do tabuleiro dele.
+  // Os baralhos guardam índices da lista completa de cartas (ver deckIndexes em cards.js).
+  layout(mode) {
+    const board = boardOf(mode);
+    const props = {};
+    for (const i of board.OWNABLE) props[i] = { owner: null, level: 0, mortgaged: false, since: 0, landed: -1 };
+    const decks = { sorte: shuffle(CARDS.deckIndexes(board, 'sorte')), reves: shuffle(CARDS.deckIndexes(board, 'reves')) };
+    return { props, decks };
   }
 
   newPlayer(name, pawn) {
@@ -68,6 +78,7 @@ class Game {
   cur() { return this.player(this.s.order[this.s.turn]); }
   active() { return this.s.players.filter(p => !p.bankrupt && !p.removed && this.s.order.includes(p.id)); }
   mode() { return MODES[this.s.mode]; }
+  get board() { return boardOf(this.s.mode); }
 
   log(text, kind = 'info') {
     this.s.feed.push({ t: Date.now(), text, kind });
@@ -90,17 +101,17 @@ class Game {
 
   netWorth(p) {
     let v = p.cash;
-    for (const i of OWNABLE) {
+    for (const i of this.board.OWNABLE) {
       const pr = this.s.props[i];
       if (pr.owner !== p.id) continue;
-      const sp = SPACES[i];
+      const sp = this.board.SPACES[i];
       v += pr.mortgaged ? sp.price / 2 : sp.price;
       if (pr.level) v += sp.house * pr.level;
     }
     return v;
   }
 
-  owned(p) { return OWNABLE.filter(i => this.s.props[i].owner === p.id); }
+  owned(p) { return this.board.OWNABLE.filter(i => this.s.props[i].owner === p.id); }
 
   // ---------- temporizadores ----------
   actor() {
@@ -228,6 +239,7 @@ class Game {
         const m = MODES[cmd.mode];
         if (!m) return 'Modo inválido';
         s.mode = cmd.mode;
+        Object.assign(s, this.layout(cmd.mode));
         s.duration = m.durations.includes(Number(cmd.duration)) ? Number(cmd.duration) : m.durations[0];
         this.changed(); return null;
       }
@@ -488,23 +500,25 @@ class Game {
   move(p, steps, withDice) {
     const m = this.mode();
     const from = p.pos;
-    const to = (from + steps) % 40;
-    if (from + steps >= 40) { p.cash += GO_SALARY; this.log(`🏁 ${p.name} passou pelo Início e recebeu ${money(GO_SALARY)}`, 'good'); }
+    const size = this.board.size;
+    const to = (from + steps) % size;
+    if (from + steps >= size) { p.cash += GO_SALARY; this.log(`🏁 ${p.name} passou pelo Início e recebeu ${money(GO_SALARY)}`, 'good'); }
     p.pos = to;
     this.onFx({ type: 'move', id: p.id, from, to, how: 'step' });
     this.wait((withDice ? m.dice : 0) + steps * m.step + m.pad, () => this.resolveLanding(p));
   }
 
   moveTo(p, target) {
-    let steps = (target - p.pos + 40) % 40;
-    if (steps === 0) steps = 40;
+    const size = this.board.size;
+    let steps = (target - p.pos + size) % size;
+    if (steps === 0) steps = size;
     this.move(p, steps, false);
   }
 
   moveBack(p, n) {
     const m = this.mode();
     const from = p.pos;
-    p.pos = (from - n + 40) % 40;
+    p.pos = (from - n + this.board.size) % this.board.size;
     this.onFx({ type: 'move', id: p.id, from, to: p.pos, how: 'back' });
     this.wait(n * m.step + m.pad, () => this.resolveLanding(p));
   }
@@ -512,7 +526,7 @@ class Game {
   goToJail(p) {
     const s = this.s;
     const from = p.pos;
-    p.pos = 10; p.inJail = true; p.jailTurns = 0; p.doubles = 0;
+    p.pos = this.board.jail; p.inJail = true; p.jailTurns = 0; p.doubles = 0;
     s.extraRoll = false;
     this.onFx({ type: 'move', id: p.id, from, to: 10, how: 'jump' });
     this.onFx({ type: 'jail', id: p.id });
@@ -522,7 +536,7 @@ class Game {
   resolveLanding(p) {
     const s = this.s;
     if (s.status !== 'playing') return;
-    const sp = SPACES[p.pos];
+    const sp = this.board.SPACES[p.pos];
     switch (sp.type) {
       case 'prop': case 'rail': case 'util': {
         const pr = s.props[sp.i];
@@ -562,11 +576,11 @@ class Game {
     const pr = s.props[sp.i];
     const owner = pr.owner;
     if (sp.type === 'rail') {
-      const n = RAILS.filter(i => s.props[i].owner === owner).length;
+      const n = this.board.RAILS.filter(i => s.props[i].owner === owner).length;
       return 25 * 2 ** (n - 1);
     }
     if (sp.type === 'util') {
-      const n = UTILS.filter(i => s.props[i].owner === owner).length;
+      const n = this.board.UTILS.filter(i => s.props[i].owner === owner).length;
       if (s.cardUtil) {
         const a = die(), b = die();
         s.dice = [a, b];
@@ -577,7 +591,7 @@ class Game {
       return (n === 2 ? 10 : 4) * d;
     }
     const base = sp.rent[pr.level];
-    const full = groupSpaces(sp.group).every(i => s.props[i].owner === owner);
+    const full = this.board.groupSpaces(sp.group).every(i => s.props[i].owner === owner);
     return full ? Math.ceil(base * GROUP_BONUS) : base;
   }
 
@@ -653,11 +667,11 @@ class Game {
       const built = this.owned(p).filter(i => {
         const pr = s.props[i];
         if (!pr.level) return false;
-        const g = groupSpaces(SPACES[i].group).filter(j => s.props[j].owner === p.id);
+        const g = this.board.groupSpaces(this.board.SPACES[i].group).filter(j => s.props[j].owner === p.id);
         return pr.level === Math.max(...g.map(j => s.props[j].level));
-      }).sort((a, b) => SPACES[a].house - SPACES[b].house);
+      }).sort((a, b) => this.board.SPACES[a].house - this.board.SPACES[b].house);
       if (built.length) { this.manage(p, 'sellBuilding', built[0]); continue; }
-      const props = this.owned(p).sort((a, b) => SPACES[a].price - SPACES[b].price);
+      const props = this.owned(p).sort((a, b) => this.board.SPACES[a].price - this.board.SPACES[b].price);
       if (props.length) { this.manage(p, 'sellProp', props[0]); continue; }
       break;
     }
@@ -705,7 +719,7 @@ class Game {
   // ---------- compra e leilão ----------
   buy(p) {
     const s = this.s;
-    const sp = SPACES[s.pending.space];
+    const sp = this.board.SPACES[s.pending.space];
     if (p.cash < sp.price) return 'Dinheiro insuficiente';
     p.cash -= sp.price;
     s.props[sp.i].owner = p.id; s.props[sp.i].since = s.turnCount || 0; s.props[sp.i].landed = -1;
@@ -717,7 +731,7 @@ class Game {
 
   decline(p, auto) {
     const s = this.s;
-    const sp = SPACES[s.pending.space];
+    const sp = this.board.SPACES[s.pending.space];
     this.log(auto ? `⏱️ Tempo esgotado: ${p.name} não comprou ${sp.name}. Leilão!` : `🔨 ${p.name} recusou ${sp.emoji} ${sp.name}. Leilão!`, 'auction');
     s.auction = { space: sp.i, bid: 0, bidder: null, bids: 0 };
     s.pending = null;
@@ -744,7 +758,7 @@ class Game {
     s.auction = null;
     if (a && a.bidder) {
       const w = this.player(a.bidder);
-      const sp = SPACES[a.space];
+      const sp = this.board.SPACES[a.space];
       if (w && !w.bankrupt && w.cash >= a.bid) {
         w.cash -= a.bid;
         s.props[a.space].owner = w.id; s.props[a.space].since = s.turnCount || 0; s.props[a.space].landed = -1;
@@ -752,7 +766,7 @@ class Game {
         this.onFx({ type: 'buy', id: w.id, space: a.space });
       }
     } else if (a) {
-      this.log(`Ninguém deu lance: ${SPACES[a.space].name} continua sem dono`, 'muted');
+      this.log(`Ninguém deu lance: ${this.board.SPACES[a.space].name} continua sem dono`, 'muted');
     }
     this.post();
   }
@@ -782,9 +796,10 @@ class Game {
     const s = this.s;
     const e = card.e;
     switch (e.type) {
-      case 'moveTo': return this.moveTo(p, e.target);
+      case 'moveTo': return this.moveTo(p, CARDS.targetIndex(this.board, card));
       case 'nearestUtil': {
-        const target = UTILS.slice().sort((a, b) => ((a - p.pos + 40) % 40) - ((b - p.pos + 40) % 40))[0];
+        const size = this.board.size;
+        const target = this.board.UTILS.slice().sort((a, b) => ((a - p.pos + size) % size) - ((b - p.pos + size) % size))[0];
         s.cardUtil = true;
         return this.moveTo(p, target);
       }
@@ -830,7 +845,7 @@ class Game {
   // Motivo para não construir em i agora (ou null se pode). Mesmas regras no servidor e na tela.
   buildBlock(p, i) {
     const s = this.s;
-    const sp = SPACES[i];
+    const sp = this.board.SPACES[i];
     const pr = s.props[i];
     if (sp.type !== 'prop') return 'Só dá para construir em cidades e bairros';
     if (pr.mortgaged) return 'Quite a hipoteca antes de construir';
@@ -838,7 +853,7 @@ class Game {
     if (!this.canBuildHere(p, i)) return 'Só dá para construir quando você cair de novo nesta propriedade (numa vez depois da compra)';
     if (s.builtTurn === (s.turnCount || 0)) return 'Só dá para construir uma vez por vez';
     if (pr.level >= 5) return 'Já tem hotel aqui';
-    const mine = groupSpaces(sp.group).filter(j => s.props[j].owner === p.id && !s.props[j].mortgaged);
+    const mine = this.board.groupSpaces(sp.group).filter(j => s.props[j].owner === p.id && !s.props[j].mortgaged);
     if (this.mode().evenBuild && pr.level > Math.min(...mine.map(j => s.props[j].level))) return 'Construa de forma uniforme nas suas propriedades do grupo';
     if (p.cash < sp.house) return 'Dinheiro insuficiente';
     if (pr.level === 4 ? s.hotels < 1 : s.houses < 1) return pr.level === 4 ? 'Acabaram os hotéis do banco' : 'Acabaram as casas do banco';
@@ -848,10 +863,10 @@ class Game {
   // ---------- construir, vender, hipotecar ----------
   manage(p, type, i) {
     const s = this.s;
-    const sp = SPACES[i];
+    const sp = this.board.SPACES[i];
     const pr = s.props[i];
     if (!sp || !pr || pr.owner !== p.id) return 'Essa propriedade não é sua';
-    const grp = sp.type === 'prop' ? groupSpaces(sp.group) : [i];
+    const grp = sp.type === 'prop' ? this.board.groupSpaces(sp.group) : [i];
     // Só contam as propriedades do grupo que são deste jogador (o grupo pode ser dividido).
     const mine = grp.filter(j => s.props[j].owner === p.id);
     const groupBuilt = sp.type === 'prop' && pr.level > 0;
