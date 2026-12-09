@@ -1,0 +1,52 @@
+BANCO CABEÇÃO · o Banco Imobiliário do Ceará
+=============================================
+
+COMO LIGAR (no PC do host, Windows)
+1. Instale o Node.js (versão LTS) em https://nodejs.org, se ainda não tiver.
+2. Dê dois cliques em "iniciar.bat".
+   - Na primeira vez ele instala o jogo e baixa o cloudflared (precisa de internet).
+   - Se o Windows perguntar sobre o firewall, clique em "Permitir"
+     (é isso que deixa os celulares da mesma rede Wi-Fi entrarem).
+3. A tela principal abre sozinha no navegador (http://localhost:3000/tv).
+   Ela mostra dois QR codes:
+   - Pela internet: link do Cloudflare, muda a cada vez que liga.
+   - Mesma rede Wi-Fi: para quem está na sua casa.
+4. Cada jogador escaneia, escolhe apelido e bicho. O host escolhe o modo e aperta "Começar".
+
+Para desligar, feche a janela preta do servidor.
+
+MODOS
+- Rush: 15 ou 30 min, 15 s por jogada.
+- Normal: 1h ou 2h, 45 s por jogada.
+- Endless: sem limite (vence quem sobrar sem falir).
+Nos modos com tempo, ao acabar o relógio vence o maior patrimônio.
+O leilão dura sempre 15 s (cada lance reinicia o relógio).
+
+CONSTRUIR CASAS E HOTÉIS
+- Só dá para construir quando você CAI DE NOVO na sua própria propriedade, numa vez depois da compra.
+  Cair na casa onde acabou de comprar não vale; é preciso dar a volta no tabuleiro.
+- A chance vale só até o fim daquela vez. Ao cair, aparece o botão "Construir casa" na tela.
+- Continua valendo: uma construção por vez e propriedade sem hipoteca.
+- Normal e Endless: construção uniforme no grupo (não dá para pôr a 2ª casa numa propriedade
+  enquanto outra sua do mesmo grupo está sem casa). No Rush essa regra não vale.
+
+FALÊNCIA
+- Quem declara falência devendo a outro jogador tem os bens vendidos ao banco até cobrir a dívida.
+- O credor recebe o valor da dívida (nunca mais que isso). Se os bens não bastarem, recebe tudo o que houver.
+- O que sobrar e as propriedades restantes voltam ao banco.
+
+SE ALGUÉM CAIR
+- Basta abrir o link de novo no mesmo celular e navegador: volta como o mesmo jogador.
+- Rush e Normal: quem está desconectado joga no automático.
+- Endless: a partida espera. O host pode remover o jogador (✖ na TV);
+  as propriedades dele voltam ao banco.
+
+SE O SERVIDOR CAIR
+A partida é salva a cada jogada. Ligue o iniciar.bat de novo e, na TV, clique em
+"Retomar partida". Passe o novo link; os jogadores voltam sozinhos ao abrir.
+A partida volta pausada: aperte "Continuar" quando todos estiverem de volta.
+
+DICAS
+- Para testar sozinho, abra várias abas de http://localhost:3000/jogar: cada aba é um jogador.
+- Para abrir a TV como host em outro aparelho, use o endereço com ?host=... mostrado na janela do servidor.
+- Para usar outra porta: abra o terminal na pasta e rode  set PORT=4000 && node server.js
