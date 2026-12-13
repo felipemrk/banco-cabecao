@@ -49,7 +49,7 @@ class Game {
       status: 'lobby', mode, duration, players, order: [], turn: 0,
       phase: null, deadline: null, endsAt: null, paused: false, pausedClock: null, pausedPhase: null,
       dice: null, extraRoll: false, cardUtil: false,
-      pending: null, auction: null, debt: null,
+      pending: null, auction: null, debt: null, lastRent: null,
       houses: 32, hotels: 12, props, turnCount: 0, builtTurn: -1,
       decks, goals: {},
       feed: [], lastCard: null, results: null, startedAt: null, seq: 0,
@@ -365,6 +365,7 @@ class Game {
     s.extraRoll = false;
     s.cardUtil = false;
     s.pending = null;
+    s.lastRent = null;
     this.setPhase('roll');
   }
 
@@ -469,6 +470,18 @@ class Game {
         if (s.phase === 'raise') this.checkDebt(); else this.changed();
         return null;
       }
+      case 'setSale': {
+        if (!this.mode().trade) return 'Este modo não tem preço fixo';
+        const i = Number(a.space);
+        const pr = s.props[i];
+        if (!pr || pr.owner !== p.id) return 'Essa propriedade não é sua';
+        if (pr.mortgaged) return 'Propriedade hipotecada não pode ficar à venda';
+        if (s.phase === 'moving') return 'Espere o peão parar';
+        pr.forSale = !!a.on;
+        return this.changed(), null;
+      }
+      case 'buyFixed':
+        return this.buyFixed(p, Number(a.space));
       case 'bankrupt':
         if (s.phase !== 'raise' || !s.debt || s.debt.debtor !== p.id) return 'Você não está devendo';
         return this.bankrupt(p), null;
@@ -479,6 +492,7 @@ class Game {
   doRoll(p, auto) {
     const s = this.s;
     const m = this.mode();
+    s.lastRent = null;
     const d1 = die(), d2 = die(), dbl = d1 === d2, total = d1 + d2;
     s.dice = [d1, d2];
     this.onFx({ type: 'dice', id: p.id, d: [d1, d2] });
@@ -573,6 +587,7 @@ class Game {
         const owner = this.player(pr.owner);
         if (pr.mortgaged) { this.log(`${p.name} caiu em ${sp.name}, que está hipotecada: sem aluguel`, 'muted'); return this.post(); }
         const rent = this.rentFor(sp);
+        if (this.mode().trade) s.lastRent = { pid: p.id, space: sp.i, turn: s.turnCount || 0, used: false };
         return this.charge(p, owner.id, rent, { type: 'post' },
           `${sp.emoji} ${p.pawn} ${p.name} caiu em ${sp.name} e pagou ${money(rent)} de aluguel a ${owner.name}`);
       }
@@ -719,7 +734,7 @@ class Game {
     for (const i of this.owned(p)) {
       const pr = s.props[i];
       if (pr.level === 5) s.hotels++; else s.houses += pr.level;
-      pr.owner = null; pr.level = 0; pr.mortgaged = false;
+      pr.owner = null; pr.level = 0; pr.mortgaged = false; pr.forSale = false;
     }
     for (const c of p.jailCards) s.decks[c.deck].push(c.idx);
     p.jailCards = [];
@@ -739,7 +754,7 @@ class Game {
     const sp = this.board.SPACES[s.pending.space];
     if (p.cash < sp.price) return 'Dinheiro insuficiente';
     p.cash -= sp.price;
-    s.props[sp.i].owner = p.id; s.props[sp.i].since = s.turnCount || 0; s.props[sp.i].landed = -1;
+    s.props[sp.i].owner = p.id; s.props[sp.i].since = s.turnCount || 0; s.props[sp.i].landed = -1; s.props[sp.i].forSale = false;
     this.log(`🏠 ${p.pawn} ${p.name} comprou ${sp.emoji} ${sp.name} por ${money(sp.price)}`, 'buy');
     this.onFx({ type: 'buy', id: p.id, space: sp.i });
     this.post();
@@ -778,7 +793,7 @@ class Game {
       const sp = this.board.SPACES[a.space];
       if (w && !w.bankrupt && w.cash >= a.bid) {
         w.cash -= a.bid;
-        s.props[a.space].owner = w.id; s.props[a.space].since = s.turnCount || 0; s.props[a.space].landed = -1;
+        s.props[a.space].owner = w.id; s.props[a.space].since = s.turnCount || 0; s.props[a.space].landed = -1; s.props[a.space].forSale = false;
         this.log(`🔨 ${w.pawn} ${w.name} arrematou ${sp.emoji} ${sp.name} por ${money(a.bid)}`, 'buy');
         this.onFx({ type: 'buy', id: w.id, space: a.space });
       }
@@ -786,6 +801,46 @@ class Game {
       this.log(`Ninguém deu lance: ${this.board.SPACES[a.space].name} continua sem dono`, 'muted');
     }
     this.post();
+  }
+
+  // ---------- preço fixo (modo Objetivos) ----------
+  salePrice(i) {
+    return B.salePrice(this.board.SPACES[i], this.s.props[i].level);
+  }
+
+  // Motivo de p não poder comprar ou ofertar pela casa agora, ou null se pode.
+  // Vale só logo depois de pagar o aluguel dela, na própria vez (inclusive antes de rolar a dupla).
+  canTrade(p, space) {
+    const s = this.s;
+    if (!this.mode().trade) return 'Este modo não tem negociação';
+    if (this.cur() !== p) return 'Só dá para negociar na sua vez';
+    if (s.phase !== 'roll' && s.phase !== 'end') return 'Não dá para negociar agora';
+    const r = s.lastRent;
+    if (!r || r.pid !== p.id || r.space !== space || r.turn !== (s.turnCount || 0)) return 'Você só negocia a casa em que acabou de pagar aluguel';
+    if (r.used) return 'Você já negociou depois deste aluguel';
+    const pr = s.props[space];
+    if (!pr || !pr.owner || pr.owner === p.id) return 'Essa propriedade não é de outro jogador';
+    if (pr.mortgaged) return 'Propriedade hipotecada não pode ser negociada';
+    return null;
+  }
+
+  buyFixed(p, i) {
+    const s = this.s;
+    const why = this.canTrade(p, i);
+    if (why) return why;
+    const pr = s.props[i];
+    if (!pr.forSale) return 'O dono não colocou esta propriedade à venda';
+    const price = this.salePrice(i);
+    if (p.cash < price) return 'Dinheiro insuficiente';
+    const owner = this.player(pr.owner);
+    const sp = this.board.SPACES[i];
+    this.transfer(p, pr.owner, price);
+    pr.owner = p.id; pr.forSale = false; pr.since = s.turnCount || 0; pr.landed = -1;
+    s.lastRent.used = true;
+    this.log(`🏷️ ${p.pawn} ${p.name} comprou ${sp.emoji} ${sp.name} de ${owner ? owner.name : 'outro jogador'} por ${money(price)}`, 'buy');
+    this.onFx({ type: 'buy', id: p.id, space: i });
+    this.changed();
+    return null;
   }
 
   // ---------- imposto ----------
@@ -932,7 +987,7 @@ class Game {
       case 'mortgage': {
         if (pr.mortgaged) return 'Já está hipotecada';
         if (groupBuilt) return 'Venda as construções desta propriedade primeiro';
-        pr.mortgaged = true; p.cash += sp.price / 2;
+        pr.mortgaged = true; pr.forSale = false; p.cash += sp.price / 2;
         this.log(`${p.name} hipotecou ${sp.name} e recebeu ${money(sp.price / 2)}`, 'muted');
         return null;
       }
@@ -948,7 +1003,7 @@ class Game {
       case 'sellProp': {
         if (groupBuilt) return 'Venda as construções desta propriedade primeiro';
         const val = pr.mortgaged ? sp.price / 2 : sp.price;
-        p.cash += val; pr.owner = null; pr.mortgaged = false;
+        p.cash += val; pr.owner = null; pr.mortgaged = false; pr.forSale = false;
         this.log(`🏷️ ${p.name} vendeu ${sp.emoji} ${sp.name} ao banco por ${money(val)}`, 'sell');
         return null;
       }
