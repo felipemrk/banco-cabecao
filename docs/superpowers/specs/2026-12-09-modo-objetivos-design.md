@@ -87,7 +87,15 @@ Escolhida pelo usuário: a 1. Se um dia virar outro jogo, a separação é feita
 
 **(b) Objetivos secretos.** Feita (2026-12-13). Sorteio na largada, verificação de vitória, e o objetivo enviado só ao dono. Nada na TV, no log nem no estado enviado aos outros jogadores. Reconexão devolve só o objetivo do próprio jogador.
 
-**(c) Preço fixo e negociação.** Como descrito acima, com o aluguel sempre pago antes.
+**(c) Preço fixo e negociação.** Feita (2026-12-13). Como descrito acima, com o aluguel sempre pago antes. Regras fechadas na fase:
+
+- Só no modo Objetivos; Rush, Normal e Endless não mudam.
+- Preço fixo: o dono liga ou desliga a venda de cada propriedade a qualquer hora (menos com o peão andando). Sem construção, 2x o preço original; com construção, 3x o valor total. Hipotecar desliga a venda.
+- A compra ou a oferta vale só logo depois de pagar o aluguel daquela casa, na própria vez (também antes de rolar de novo numa dupla), e uma vez por aluguel pago.
+- Oferta: dinheiro, uma propriedade do comprador ou os dois. O valor oferecido (dinheiro mais terreno e construções da propriedade) tem de ser pelo menos o preço original do terreno.
+- O dono responde em 30 s: aceita, recusa ou faz uma única contraproposta (dinheiro, uma propriedade do comprador ou os dois, sem mínimo). Na contraproposta o comprador só aceita ou recusa, também em 30 s. Tempo esgotado vale como recusa e a vez continua.
+- Propriedade hipotecada não é comprada, oferecida nem pedida. Ao aceitar, o servidor confere tudo de novo; se algo mudou, a negociação é cancelada.
+- Construções vão junto com a propriedade. Na TV, uma faixa mostra a negociação em andamento; o desfecho fica no log.
 
 **(d) Construção nova e visual próprio.** Uma casa por terreno por rodada, em terrenos diferentes quando joga duas vezes; identidade visual própria do modo (a direção visual será decidida na fase, com mockups).
 

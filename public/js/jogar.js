@@ -346,7 +346,7 @@ function tickGame(now) {
   const fill = $("#turnfill");
   if (fill) {
     const total =
-      s.phase === "auction" ? 15000 : (MODES[s.mode].turn || 0) * 1000;
+      s.phase === "auction" ? 15000 : s.phase === "trade" ? 30000 : (MODES[s.mode].turn || 0) * 1000;
     if (s.deadline && total) {
       const left = s.deadline - now;
       fill.style.width = Math.max(0, Math.min(100, (left / total) * 100)) + "%";
@@ -364,6 +364,8 @@ function tickGame(now) {
   }
   const rc = $("#raise-count");
   if (rc) rc.textContent = s.deadline ? fmtClock(s.deadline - now) : "";
+  const tc = $("#trade-count");
+  if (tc) tc.textContent = s.deadline ? Math.ceil(Math.max(0, s.deadline - now) / 1000) + " s" : "";
 }
 
 function renderGame(s, p, prev) {
@@ -405,6 +407,7 @@ function renderGame(s, p, prev) {
   renderOverlay(s, p);
   renderTab(s, p);
   renderGoal(s);
+  closeStaleTradeForm(s, p);
 }
 
 function canManage(s, p) {
@@ -420,6 +423,8 @@ function renderActions(s, p, mine) {
     h = `<div class="note">💀 Você faliu nesta partida. Pode continuar assistindo e reagindo.</div>`;
   else if (s.paused)
     h = `<div class="note">⏸️ Partida pausada pelo host.</div>`;
+  else if (s.phase === "trade" && s.trade && hasTrade(s))
+    h = `<div class="note">${tradeStatus(s, p)}</div>`;
   else if (!mine) {
     const c = curPlayer();
     h = `<div class="note">${c && !c.connected && !MODES[s.mode].turn ? `⏳ Esperando ${esc(c.name)} reconectar…` : "Aguarde sua vez."}</div>`;
@@ -445,6 +450,7 @@ function renderActions(s, p, mine) {
                 ? `<div class="note">🏗️ Você caiu de novo em ${here.emoji} <b>${esc(here.name)}</b>, mas não dá para construir agora: ${esc(why)}</div>`
                 : ""
           }
+            ${tradeHTML(s, p)}
             <button class="btn ${canHere ? "" : "primary big"} wide" data-a="roll">🎲 ${s.extraRoll ? "Rolar de novo (dupla!)" : "Rolar os dados"}</button>`;
         }
         break;
@@ -476,6 +482,7 @@ function renderActions(s, p, mine) {
               ? `<div class="note">🏗️ Você caiu de novo em ${here.emoji} <b>${esc(here.name)}</b>, mas não dá para construir agora: ${esc(why)}</div>`
               : ""
         }
+          ${tradeHTML(s, p)}
           <div class="note small">${canHere ? "Ou hipoteque e venda" : why ? "Para hipotecar ou vender" : "Para construir, caia de novo numa propriedade sua. Para hipotecar ou vender"}, use “Minhas propriedades” abaixo.</div>
           <button class="btn ${canHere ? "" : "primary"} wide" data-a="end">✓ Encerrar a vez</button>`;
         break;
@@ -498,6 +505,7 @@ function renderActions(s, p, mine) {
         const a = b.dataset.a;
         if (a === "tax") act("tax", { option: b.dataset.o });
         else if (a === "build") act("build", { space: Number(b.dataset.s) });
+        else if (a === "buyFixed") act("buyFixed", { space: Number(b.dataset.s) });
         else act(a);
         box.querySelectorAll("button").forEach((x) => {
           x.disabled = true;
@@ -506,6 +514,154 @@ function renderActions(s, p, mine) {
   );
   const bi = $("#buyinfo");
   if (bi) bi.onclick = () => modal(spaceCardHTML(s.pending.space));
+  const ob = $("#offerbtn");
+  if (ob) ob.onclick = () => offerForm(Number(ob.dataset.s));
+}
+
+// ---------- preço fixo e negociação (modo Objetivos) ----------
+// Casa em que p acabou de pagar aluguel e ainda pode comprar ou ofertar (mesmas regras do servidor), ou null.
+function tradeSpace(s, p) {
+  if (!hasTrade(s) || s.paused || p.bankrupt || s.turnId !== p.id) return null;
+  if (s.phase !== "roll" && s.phase !== "end") return null;
+  const r = s.lastRent;
+  if (!r || r.pid !== p.id || r.used || r.turn !== (s.turnCount || 0)) return null;
+  const pr = s.props[r.space];
+  if (!pr || !pr.owner || pr.owner === p.id || pr.mortgaged) return null;
+  return r.space;
+}
+
+function tradeHTML(s, p) {
+  const i = tradeSpace(s, p);
+  if (i == null) return "";
+  const sp = SPACES[i];
+  const pr = s.props[i];
+  const o = player(pr.owner);
+  const price = salePrice(i, s);
+  const canBuy = pr.forSale && p.cash >= price;
+  return `<div class="note">🤝 Você pagou aluguel em ${sp.emoji} <b>${esc(sp.name)}</b>${o ? ` a ${esc(o.name)}` : ""}. Quer ficar com ela?</div>
+    <div class="row">${canBuy ? `<button class="btn primary" data-a="buyFixed" data-s="${i}">🏷️ Comprar por ${money(price)}</button>` : ""}<button class="btn" id="offerbtn" data-s="${i}">🤝 Fazer oferta</button></div>
+    ${pr.forSale && !canBuy ? `<div class="note small">Está à venda por ${money(price)}, mas falta dinheiro. Dá para fazer uma oferta.</div>` : ""}`;
+}
+
+// Quem responde a proposta agora: o dono na oferta, o comprador na contraproposta.
+function tradeResponder(s) {
+  const t = s.trade;
+  return t ? (t.stage === "offer" ? t.owner : t.buyer) : null;
+}
+
+function tradeStatus(s, p) {
+  const t = s.trade;
+  const sp = SPACES[t.space];
+  const who = player(tradeResponder(s));
+  if (tradeResponder(s) === p.id) return `🤝 Responda a ${t.stage === "offer" ? "proposta" : "contraproposta"} por ${sp.emoji} <b>${esc(sp.name)}</b>`;
+  if (t.buyer === p.id || t.owner === p.id)
+    return `🤝 Esperando ${who ? esc(who.name) : "a outra pessoa"} responder ${t.stage === "offer" ? "a sua oferta" : "a sua contraproposta"} por ${sp.emoji} <b>${esc(sp.name)}</b>`;
+  return `🤝 ${tradeLine(s)}`;
+}
+
+// Formulário de dinheiro e propriedade, usado na oferta (comprador) e na contraproposta (dono).
+// o: { kind, space, fromId, min, title, intro, propLabel, sumLabel, send, action }
+function termsForm(o) {
+  const s = App.state;
+  const from = player(o.fromId);
+  if (!s || !from) return;
+  const sp = SPACES[o.space];
+  const props = OWNABLE.filter((j) => s.props[j].owner === from.id && !s.props[j].mortgaged && j !== o.space);
+  modal(`<div class="tradeform" data-kind="${o.kind}">
+    <div class="sh-title">${o.title}</div>
+    <div class="buybox" style="--gc:${sp.group ? GROUPS[sp.group].color : "#0f3d3e"}"><span class="be">${sp.emoji}</span><div><b>${esc(sp.name)}</b><small>Preço original ${money(sp.price)}</small></div></div>
+    <p>${o.intro}</p>
+    <label class="flbl" for="tf-cash">Dinheiro (em reais)</label>
+    <input id="tf-cash" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
+    <label class="flbl">${o.propLabel}</label>
+    <div class="tf-props">
+      <label class="tf-opt"><input type="radio" name="tf-prop" value="" checked> Nenhuma</label>
+      ${props.map((j) => `<label class="tf-opt"><input type="radio" name="tf-prop" value="${j}"> ${SPACES[j].emoji} ${esc(SPACES[j].name)}<small>vale ${money(tradeValue(s, j))}</small></label>`).join("")}
+    </div>
+    <div class="note" id="tf-sum"></div>
+    <button class="btn primary wide" id="tf-send" disabled>${o.send}</button>
+  </div>`);
+  const box = $("#modal .tradeform");
+  const read = () => {
+    const raw = $("#tf-cash").value.trim();
+    const r = box.querySelector("input[name=tf-prop]:checked");
+    return { cash: raw === "" ? 0 : Number(raw), prop: r && r.value !== "" ? Number(r.value) : null };
+  };
+  // Só bloqueia o que o servidor também recusaria; a palavra final é dele.
+  const check = () => {
+    const st = App.state;
+    const f = player(o.fromId);
+    const t = read();
+    const okCash = Number.isInteger(t.cash) && t.cash >= 0;
+    const total = (okCash ? t.cash : 0) + (t.prop == null ? 0 : tradeValue(st, t.prop));
+    let why = "";
+    if (!okCash) why = "Digite um valor em reais inteiros";
+    else if (f && t.cash > f.cash) why = `${f.id === ME.id ? "Você tem" : esc(f.name) + " tem"} só ${money(f.cash)}`;
+    else if (!t.cash && t.prop == null) why = "Escolha um valor, uma propriedade ou os dois";
+    else if (o.min && total < o.min) why = `Valor mínimo: ${money(o.min)}`;
+    $("#tf-sum").innerHTML = `${o.sumLabel}: <b>${money(total)}</b>${why ? `<br><small>${why}</small>` : ""}`;
+    $("#tf-send").disabled = !!why;
+    return why ? null : t;
+  };
+  box.addEventListener("input", check);
+  box.addEventListener("change", check);
+  check();
+  $("#tf-send").onclick = () => {
+    const t = check();
+    if (!t) return;
+    $("#tf-send").disabled = true;
+    Sound.ensure();
+    socket.emit("act", { ...o.action, cash: t.cash, prop: t.prop }, (r) => {
+      if (r && r.error) check();
+      else if ($("#modal .tradeform")) $("#modal").className = "modal hidden";
+    });
+  };
+}
+
+function offerForm(i) {
+  const s = App.state;
+  const sp = SPACES[i];
+  const o = player(s.props[i].owner);
+  termsForm({
+    kind: "offer",
+    space: i,
+    fromId: ME.id,
+    min: sp.price,
+    title: "🤝 Fazer oferta",
+    intro: `Ofereça dinheiro, uma propriedade sua ou os dois para ${o ? esc(o.name) : "o dono"}. Valor mínimo: <b>${money(sp.price)}</b> (o preço original). Uma propriedade vale o terreno mais as construções.`,
+    propLabel: "Propriedade sua (opcional)",
+    sumLabel: "Sua oferta vale",
+    send: "Enviar oferta",
+    action: { type: "offer", space: i },
+  });
+}
+
+function counterForm() {
+  const t = App.state.trade;
+  if (!t) return;
+  const b = player(t.buyer);
+  termsForm({
+    kind: "counter",
+    space: t.space,
+    fromId: t.buyer,
+    min: 0,
+    title: "🔁 Contraproposta",
+    intro: `Peça dinheiro, uma propriedade de ${b ? esc(b.name) : "quem ofertou"} ou os dois. ${b ? esc(b.name) : "Quem ofertou"} só poderá aceitar ou recusar.`,
+    propLabel: `Propriedade de ${b ? esc(b.name) : "quem ofertou"} (opcional)`,
+    sumLabel: "Você pede o equivalente a",
+    send: "Enviar contraproposta",
+    action: { type: "tradeAnswer", answer: "counter" },
+  });
+}
+
+function closeStaleTradeForm(s, p) {
+  const f = $("#modal .tradeform");
+  if (!f || $("#modal").classList.contains("hidden")) return;
+  const t = s.trade;
+  const ok = f.dataset.kind === "offer"
+    ? tradeSpace(s, p) != null
+    : !!(s.phase === "trade" && t && t.stage === "offer" && t.owner === p.id && !s.paused);
+  if (!ok) $("#modal").className = "modal hidden";
 }
 
 // ---------- leilão e levantar dinheiro ----------
@@ -534,6 +690,21 @@ function renderOverlay(s, p) {
       <div class="note small">Você tem ${money(p.cash)}</div>`
           : ""
       }
+    </div>`;
+  } else if (s.phase === "trade" && s.trade && hasTrade(s) && tradeResponder(s) === p.id) {
+    const t = s.trade;
+    const sp = SPACES[t.space];
+    const offer = t.stage === "offer";
+    const other = player(offer ? t.buyer : t.owner);
+    const name = other ? esc(other.name) : "Alguém";
+    h = `<div class="sheet trade">
+      <div class="sh-title">🤝 ${offer ? "Proposta" : "Contraproposta"} <span id="trade-count"></span></div>
+      <div class="buybox" style="--gc:${sp.group ? GROUPS[sp.group].color : "#0f3d3e"}"><span class="be">${sp.emoji}</span><div><b>${esc(sp.name)}</b><small>Preço original ${money(sp.price)}</small></div></div>
+      <p class="tr-text">${offer ? `${name} oferece <b>${termsText(t.terms)}</b> por ${sp.emoji} ${esc(sp.name)}` : `${name} pede <b>${termsText(t.terms)}</b> por ${sp.emoji} ${esc(sp.name)}`}</p>
+      ${t.terms.prop != null ? `<div class="note small">${SPACES[t.terms.prop].emoji} ${esc(SPACES[t.terms.prop].name)} vale ${money(tradeValue(s, t.terms.prop))} (terreno mais construções).</div>` : ""}
+      <div class="row"><button class="btn primary" data-ans="accept">✓ Aceitar</button><button class="btn" data-ans="reject">✗ Recusar</button></div>
+      ${offer ? '<button class="btn wide" id="tr-counter">🔁 Contraproposta</button>' : ""}
+      <div class="note small">Se o tempo acabar, a proposta é recusada.</div>
     </div>`;
   } else if (s.phase === "raise" && s.debt && s.debt.debtor === p.id) {
     const d = s.debt;
@@ -569,6 +740,17 @@ function renderOverlay(s, p) {
       $("#bidv").value = "";
     };
   bindPropButtons(box);
+  box.querySelectorAll("[data-ans]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        act("tradeAnswer", { answer: b.dataset.ans });
+        box.querySelectorAll("button").forEach((x) => {
+          x.disabled = true;
+        });
+      }),
+  );
+  const trc = $("#tr-counter");
+  if (trc) trc.onclick = counterForm;
   const bk = $("#bk");
   if (bk)
     bk.onclick = () => {
@@ -677,6 +859,10 @@ function propRow(s, p, i, raising) {
     btns.push(
       `<button class="minibtn warn" data-m="sellProp" data-s="${i}" ${!manage ? "disabled" : ""}>Vender +${money(pr.mortgaged ? sp.price / 2 : sp.price)}</button>`,
     );
+  if (hasTrade(s) && !raising && !pr.mortgaged)
+    btns.push(
+      `<button class="minibtn sale ${pr.forSale ? "on" : ""}" data-sale="${i}" data-on="${pr.forSale ? 1 : 0}" aria-pressed="${!!pr.forSale}">🏷️ ${pr.forSale ? "À venda por" : "Vender por"} ${money(salePrice(i, s))}</button>`,
+    );
   const color = sp.group ? GROUPS[sp.group].color : "#7a6a55";
   return `<li class="prow ${pr.mortgaged ? "mort" : ""}" style="--gc:${color}">
     <div class="pr-top" data-info="${i}"><span class="pe">${sp.emoji}</span><b>${esc(sp.name)}</b>
@@ -690,6 +876,13 @@ function bindPropButtons(root) {
     .forEach(
       (b) =>
         (b.onclick = () => act(b.dataset.m, { space: Number(b.dataset.s) })),
+    );
+  root
+    .querySelectorAll("[data-sale]")
+    .forEach(
+      (b) =>
+        (b.onclick = () =>
+          act("setSale", { space: Number(b.dataset.sale), on: b.dataset.on !== "1" })),
     );
   root
     .querySelectorAll("[data-info]")
