@@ -17,7 +17,7 @@ Para desligar, feche a janela preta do servidor.
 
 MODOS
 - Rush: 15 ou 30 min, 15 s por jogada.
-- Normal: 1h ou 2h, 45 s por jogada.
+- Normal: 1h ou 2h, 45 s por jogada, todo mundo começa com R$ 2.000.
 - Endless: sem limite (vence quem sobrar sem falir).
 - Objetivos (em construção): tabuleiro maior, de 56 casas, com 11 grupos, 1h ou 2h, 45 s por jogada.
   Cada jogador recebe um objetivo secreto, que só aparece no próprio celular (botão "🎯 Meu objetivo").
