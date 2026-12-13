@@ -87,6 +87,33 @@ function render(prev) {
   else renderGame(s, p, prev);
 }
 
+// ---------- objetivo secreto (modo Objetivos) ----------
+// O servidor manda o objetivo só para este celular (evento 'goal'). Sem barra de progresso.
+App.onGoal.push(() => {
+  // se o cartão do objetivo está aberto, atualiza o texto em vez de deixar o antigo na tela
+  if ($("#modal .goalcard")) { if (App.goal) goalModal(); else $("#modal").className = "modal hidden"; }
+  if (view === "game") renderGoal(App.state);
+});
+function goalModal() {
+  if (!App.goal) return;
+  modal(`<div class="goalcard"><div class="gc-h">🎯 Seu objetivo secreto</div>
+    <p class="gc-t">${esc(App.goal.text)}</p>
+    <p class="hint">Só você vê isto. Quem cumprir o próprio objetivo primeiro vence.</p></div>`);
+}
+function renderGoal(s) {
+  const b = $("#goalbtn");
+  if (!b) return;
+  const show = !!(s && s.status === "playing" && MODES[s.mode].goals && App.goal);
+  b.hidden = !show;
+  if (!show) return;
+  // abre sozinho uma vez por partida, quando o objetivo chega
+  const key = ME.id + ":" + s.startedAt;
+  if (SS.get("bc_goalseen") !== key) {
+    SS.set("bc_goalseen", key);
+    goalModal();
+  }
+}
+
 // ---------- entrar ----------
 function renderJoin(s) {
   const last = LS.get("bc_last");
@@ -228,7 +255,7 @@ function renderOver(s, p) {
       <div class="logo">Banco <b>Cabeção</b></div>
       <div class="panel podium">
         <h2>🏆 Fim de jogo</h2>
-        <ol>${r.map((x, k) => `<li class="${x.id === p.id ? "me" : ""}"><span class="medal">${["🥇", "🥈", "🥉"][k] || k + 1 + "º"}</span> ${x.pawn} <b>${esc(x.name)}</b> <span class="w">${x.bankrupt ? "faliu" : money(x.worth)}</span></li>`).join("")}</ol>
+        <ol>${r.map((x, k) => `<li class="${x.id === p.id ? "me" : ""}"><span class="medal">${["🥇", "🥈", "🥉"][k] || k + 1 + "º"}</span> ${x.pawn} <b>${esc(x.name)}</b> <span class="w">${x.bankrupt ? "faliu" : money(x.worth)}</span>${x.goal ? `<div class="rgoal${x.won ? " won" : ""}">${x.won ? "✅" : "🎯"} ${esc(x.goal)}</div>` : ""}</li>`).join("")}</ol>
         <p class="hint">O host pode abrir uma nova partida com os mesmos jogadores.</p>
       </div>
     </div>`;
@@ -246,6 +273,7 @@ function buildGame() {
         <button class="iconbtn" id="isobtn" title="Alternar 2D / 2.5D">🧊</button>
         <button class="iconbtn" id="mute"></button>
       </header>
+      <button class="goalbtn" id="goalbtn" hidden>🎯 Meu objetivo</button>
       <section class="turnbar" id="turnbar"><div class="tt" id="turntext"></div><div class="bar"><i id="turnfill"></i></div></section>
       <section class="ticker" id="ticker"></section>
       <section class="actions" id="actions"></section>
@@ -279,6 +307,7 @@ function buildGame() {
     renderMute();
   };
   renderMute();
+  $("#goalbtn").onclick = goalModal;
   document.querySelectorAll("#reactions button").forEach(
     (b) =>
       (b.onclick = () => {
@@ -375,6 +404,7 @@ function renderGame(s, p, prev) {
   renderActions(s, p, mine);
   renderOverlay(s, p);
   renderTab(s, p);
+  renderGoal(s);
 }
 
 function canManage(s, p) {

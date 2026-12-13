@@ -19,8 +19,18 @@ MODOS
 - Rush: 15 ou 30 min, 15 s por jogada.
 - Normal: 1h ou 2h, 45 s por jogada.
 - Endless: sem limite (vence quem sobrar sem falir).
-- Objetivos (em construção): tabuleiro maior, de 56 casas, com 11 grupos. Por enquanto
-  joga com as regras do Normal; os objetivos secretos e as compras entre jogadores vêm nas próximas fases.
+- Objetivos (em construção): tabuleiro maior, de 56 casas, com 11 grupos, 1h ou 2h, 45 s por jogada.
+  Cada jogador recebe um objetivo secreto, que só aparece no próprio celular (botão "🎯 Meu objetivo").
+  Vence quem cumprir o seu primeiro; se dois cumprirem ao mesmo tempo, empatam. Os 7 tipos:
+    1. Ser dono de 10 propriedades.
+    2. Completar um grupo sorteado.
+    3. Completar 2 grupos de qualquer cor.
+    4. Chegar a R$ 4.000 de patrimônio.
+    5. Juntar R$ 2.500 em dinheiro.
+    6. Ter 8 construções (casas ou hotéis).
+    7. Ser dono de todos os transportes.
+  Dois jogadores podem ter o mesmo objetivo. Na tela de fim aparecem os objetivos de todos.
+  As compras entre jogadores vêm numa próxima fase.
 Nos modos com tempo, ao acabar o relógio vence o maior patrimônio.
 O leilão dura sempre 15 s (cada lance reinicia o relógio).
 
