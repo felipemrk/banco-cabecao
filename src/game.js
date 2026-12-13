@@ -17,6 +17,7 @@ const GO_SALARY = 200;
 const GROUP_BONUS = 1.5;
 const JAIL_FINE = 50;
 const AUCTION_SECS = 15;
+const TRADE_SECS = 30;     // prazo para responder uma proposta de negociação
 const AWAY_SECS = 3;       // jogador desconectado nos modos com tempo: joga no automático rápido
 const MAX_PLAYERS = 6;
 const MIN_PLAYERS = 2;
@@ -49,7 +50,7 @@ class Game {
       status: 'lobby', mode, duration, players, order: [], turn: 0,
       phase: null, deadline: null, endsAt: null, paused: false, pausedClock: null, pausedPhase: null,
       dice: null, extraRoll: false, cardUtil: false,
-      pending: null, auction: null, debt: null, lastRent: null,
+      pending: null, auction: null, debt: null, lastRent: null, trade: null,
       houses: 32, hotels: 12, props, turnCount: 0, builtTurn: -1,
       decks, goals: {},
       feed: [], lastCard: null, results: null, startedAt: null, seq: 0,
@@ -130,7 +131,14 @@ class Game {
     const s = this.s;
     if (s.phase === 'raise' && s.debt) return this.player(s.debt.debtor);
     if (s.phase === 'auction') return null;
+    if (s.phase === 'trade' && s.trade) return this.player(s.trade.stage === 'offer' ? s.trade.owner : s.trade.buyer);
     return this.cur();
+  }
+
+  // Prazo da resposta na negociação: vale mesmo nos modos sem relógio de turno.
+  tradeSecs() {
+    const a = this.actor();
+    return a && !a.connected ? AWAY_SECS : TRADE_SECS;
   }
 
   turnSecs() {
@@ -189,6 +197,7 @@ class Game {
       case 'end': this.log(`⏱️ Tempo esgotado: a vez de ${p.name} terminou`, 'muted'); return this.nextTurn();
       case 'auction': return this.closeAuction();
       case 'raise': return this.autoRaise();
+      case 'trade': return this.endTrade('timeout');
     }
   }
 
@@ -351,7 +360,7 @@ class Game {
     if (s.phase !== 'moving') {
       // Ninguém perde a vez por causa da pausa: o relógio do turno recomeça cheio.
       s.pausedPhase = null;
-      this.setPhase(s.phase, s.phase === 'auction' ? AUCTION_SECS : this.turnSecs());
+      this.setPhase(s.phase, s.phase === 'auction' ? AUCTION_SECS : s.phase === 'trade' ? this.tradeSecs() : this.turnSecs());
       return null;
     }
     this.changed(); return null;
@@ -366,6 +375,7 @@ class Game {
     s.cardUtil = false;
     s.pending = null;
     s.lastRent = null;
+    s.trade = null;
     this.setPhase('roll');
   }
 
@@ -477,11 +487,15 @@ class Game {
         if (!pr || pr.owner !== p.id) return 'Essa propriedade não é sua';
         if (pr.mortgaged) return 'Propriedade hipotecada não pode ficar à venda';
         if (s.phase === 'moving') return 'Espere o peão parar';
-        pr.forSale = !!a.on;
+        pr.forSale = a.on === true;
         return this.changed(), null;
       }
       case 'buyFixed':
         return this.buyFixed(p, Number(a.space));
+      case 'offer':
+        return this.offer(p, a);
+      case 'tradeAnswer':
+        return this.tradeAnswer(p, a);
       case 'bankrupt':
         if (s.phase !== 'raise' || !s.debt || s.debt.debtor !== p.id) return 'Você não está devendo';
         return this.bankrupt(p), null;
@@ -741,11 +755,15 @@ class Game {
     p.bankrupt = true; p.bankruptAt = Date.now(); p.inJail = false;
     if (!p.removed) this.log(`💀 ${p.pawn} ${p.name} foi à falência! As propriedades voltaram ao banco.`, 'bad');
     this.onFx({ type: 'bankrupt', id: p.id });
+    const t = s.trade && (s.trade.buyer === p.id || s.trade.owner === p.id) ? s.trade : null;
+    if (t) { s.trade = null; this.log('Negociação cancelada: um dos lados saiu da partida', 'muted'); }
     if (this.cur() === p) {
       s.auction = null; s.pending = null;
       return this.nextTurn();
     }
-    if (!this.checkOver()) this.changed();
+    if (this.checkOver()) return;
+    if (t && s.phase === 'trade') return this.setPhase(t.back);
+    this.changed();
   }
 
   // ---------- compra e leilão ----------
@@ -841,6 +859,111 @@ class Game {
     this.onFx({ type: 'buy', id: p.id, space: i });
     this.changed();
     return null;
+  }
+
+  // ---------- negociação (modo Objetivos) ----------
+  // Valor de uma propriedade numa proposta: terreno mais construções.
+  valueOf(i) {
+    const sp = this.board.SPACES[i];
+    return sp.price + (sp.house || 0) * (this.s.props[i].level || 0);
+  }
+
+  // Lê dinheiro e propriedade de uma proposta. Devolve { error } ou { cash, prop }.
+  // from é quem entrega: o dinheiro sai do caixa dele e a propriedade tem que ser dele.
+  readTerms(a, from, space) {
+    const cash = a.cash == null || a.cash === '' ? 0 : Number(a.cash);
+    const prop = a.prop == null || a.prop === '' ? null : Number(a.prop);
+    if (!Number.isInteger(cash) || cash < 0) return { error: 'Valor inválido' };
+    if (cash > from.cash) return { error: 'Dinheiro insuficiente' };
+    if (prop != null) {
+      const pr = this.s.props[prop];
+      if (!pr || pr.owner !== from.id || prop === space) return { error: 'Essa propriedade não é do comprador' };
+      if (pr.mortgaged) return { error: 'Propriedade hipotecada não pode ser negociada' };
+    }
+    if (!cash && prop == null) return { error: 'Escolha um valor, uma propriedade ou os dois' };
+    return { cash, prop };
+  }
+
+  // 'R$ 300 e 🏙️ Meireles'
+  termsText({ cash, prop }) {
+    const parts = [];
+    if (cash) parts.push(money(cash));
+    if (prop != null) { const sp = this.board.SPACES[prop]; parts.push(`${sp.emoji} ${sp.name}`); }
+    return joinNames(parts);
+  }
+
+  offer(p, a) {
+    const s = this.s;
+    const space = Number(a.space);
+    const why = this.canTrade(p, space);
+    if (why) return why;
+    const terms = this.readTerms(a, p, space);
+    if (terms.error) return terms.error;
+    const sp = this.board.SPACES[space];
+    if (terms.cash + (terms.prop == null ? 0 : this.valueOf(terms.prop)) < sp.price) return `A proposta precisa valer pelo menos ${money(sp.price)}`;
+    const owner = this.player(s.props[space].owner);
+    s.trade = { buyer: p.id, owner: owner.id, space, stage: 'offer', terms: { cash: terms.cash, prop: terms.prop }, back: s.phase };
+    s.lastRent.used = true;
+    this.log(`🤝 ${p.pawn} ${p.name} ofereceu ${this.termsText(terms)} a ${owner.name} por ${sp.emoji} ${sp.name}`, 'info');
+    this.setPhase('trade', this.tradeSecs());
+    return null;
+  }
+
+  tradeAnswer(p, a) {
+    const s = this.s;
+    const t = s.trade;
+    if (!this.mode().trade) return 'Este modo não tem negociação';
+    if (s.phase !== 'trade' || !t) return 'Não há proposta para responder';
+    if (this.actor() !== p) return 'Não é você quem responde esta proposta';
+    switch (a.answer) {
+      case 'accept': case 'reject': return this.endTrade(a.answer), null;
+      case 'counter': {
+        if (t.stage !== 'offer') return 'Só dá para fazer uma contraproposta';
+        const buyer = this.player(t.buyer);
+        const terms = this.readTerms(a, buyer, t.space);
+        if (terms.error) return terms.error;
+        const sp = this.board.SPACES[t.space];
+        t.terms = { cash: terms.cash, prop: terms.prop };
+        t.stage = 'counter';
+        this.log(`🔁 ${p.name} fez uma contraproposta: quer ${this.termsText(terms)} de ${buyer.name} por ${sp.emoji} ${sp.name}`, 'info');
+        this.setPhase('trade', this.tradeSecs());
+        return null;
+      }
+    }
+    return 'Resposta inválida';
+  }
+
+  // Fecha a negociação: 'accept', 'reject' ou 'timeout' (vale como recusa).
+  endTrade(how) {
+    const s = this.s;
+    const t = s.trade;
+    s.trade = null;
+    if (!t) return this.setPhase('end');
+    const buyer = this.player(t.buyer), owner = this.player(t.owner);
+    const responder = this.player(t.stage === 'offer' ? t.owner : t.buyer);
+    const sp = this.board.SPACES[t.space];
+    const pr = s.props[t.space];
+    const { cash, prop } = t.terms;
+    if (how === 'timeout') {
+      this.log(`⏱️ Tempo esgotado: ${responder ? responder.name : 'ninguém'} não respondeu e a proposta por ${sp.name} foi recusada`, 'muted');
+    } else if (how === 'reject') {
+      this.log(`❌ ${responder.name} recusou a proposta por ${sp.emoji} ${sp.name}`, 'muted');
+    } else {
+      const op = prop == null ? null : s.props[prop];
+      const ok = buyer && owner && !buyer.bankrupt && !owner.bankrupt &&
+        pr.owner === owner.id && !pr.mortgaged && buyer.cash >= cash &&
+        (!op || (op.owner === buyer.id && !op.mortgaged));
+      if (!ok) this.log('Negociação cancelada: algo mudou', 'muted');
+      else {
+        const turn = s.turnCount || 0;
+        this.transfer(buyer, owner.id, cash);
+        if (op) Object.assign(op, { owner: owner.id, forSale: false, since: turn, landed: -1 });
+        Object.assign(pr, { owner: buyer.id, forSale: false, since: turn, landed: -1 });
+        this.log(`🤝 Negócio fechado: ${buyer.pawn} ${buyer.name} levou ${sp.emoji} ${sp.name} de ${owner.name} por ${this.termsText(t.terms)}`, 'buy');
+        this.onFx({ type: 'buy', id: buyer.id, space: t.space });
+      }
+    }
+    this.setPhase(t.back);
   }
 
   // ---------- imposto ----------
@@ -1039,7 +1162,7 @@ class Game {
     const s = this.s;
     if (s.status !== 'playing') return;
     this.clearTimers();
-    s.status = 'over'; s.phase = null; s.deadline = null; s.auction = null; s.debt = null; s.paused = false;
+    s.status = 'over'; s.phase = null; s.deadline = null; s.auction = null; s.debt = null; s.trade = null; s.paused = false;
     const won = new Set(winnerIds || []);
     const byWorth = (a, b) => this.netWorth(b) - this.netWorth(a);
     const alive = s.players.filter(p => !p.bankrupt && !p.removed).sort(byWorth);
@@ -1119,4 +1242,4 @@ class Game {
   }
 }
 
-module.exports = { Game, START_CASH, AUCTION_SECS };
+module.exports = { Game, START_CASH, AUCTION_SECS, TRADE_SECS };
