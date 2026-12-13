@@ -383,6 +383,7 @@
       board: "grande",
       label: "Objetivos",
       goals: true,
+      trade: true,
       safeLuck: true,
       turn: 45,
       step: 170,
@@ -418,6 +419,11 @@
       .toString()
       .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
+  // Preço fixo de venda (modo Objetivos): sem construção 2x o preço; com construção 3x o valor total.
+  const propValue = (space, level) => space.price + (space.house || 0) * (level || 0);
+  const salePrice = (space, level) =>
+    level > 0 ? 3 * propValue(space, level) : 2 * space.price;
+
   const BOARD = {
     GROUPS,
     SPACES: CLASSIC_SPACES,
@@ -431,6 +437,8 @@
     PLAYER_COLORS,
     REACTIONS,
     money,
+    salePrice,
+    propValue,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = BOARD;
   else root.BOARD = BOARD;

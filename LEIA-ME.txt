@@ -30,7 +30,18 @@ MODOS
     6. Ter 8 construções (casas ou hotéis).
     7. Ser dono de todos os transportes.
   Dois jogadores podem ter o mesmo objetivo. Na tela de fim aparecem os objetivos de todos.
-  As compras entre jogadores vêm numa próxima fase.
+  Compra de propriedade de outro jogador (só no modo Objetivos):
+    - Quem cai numa propriedade de outro sempre paga o aluguel primeiro. Logo depois, na mesma vez,
+      aparecem os botões "Comprar por R$ X" (se o dono pôs à venda) e "Fazer oferta".
+      Vale uma compra ou uma oferta por aluguel pago. Propriedade hipotecada não entra em negócio.
+    - Preço fixo: em "Minhas propriedades" o dono liga ou desliga "Vender por R$ X" a qualquer hora.
+      Sem construção, X é 2x o preço original; com construção, 3x o valor total (terreno mais construções).
+    - Oferta: dinheiro, uma propriedade sua ou os dois. Tem que valer pelo menos o preço original do
+      terreno (uma propriedade oferecida vale o terreno mais as construções).
+    - O dono tem 30 s para aceitar, recusar ou fazer uma contraproposta (pede dinheiro, uma propriedade
+      de quem ofertou, ou os dois). Na contraproposta, quem ofertou só aceita ou recusa, também em 30 s.
+      Se o tempo acabar, a proposta é recusada e a vez continua.
+    - As construções vão junto com a propriedade. A TV mostra a negociação em andamento e o resultado no log.
 Nos modos com tempo, ao acabar o relógio vence o maior patrimônio.
 O leilão dura sempre 15 s (cada lance reinicia o relógio).
 
