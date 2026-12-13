@@ -577,7 +577,7 @@ function phaseText(s) {
 const hasTrade = s => !!(s && (MODES[s.mode] || {}).trade);
 const salePrice = (i, s) => window.BOARD.salePrice(SPACES[i], s.props[i].level || 0);
 // Valor de uma propriedade numa proposta: terreno mais construções (igual ao servidor).
-function tradeValue(s, i) { const sp = SPACES[i]; return sp.price + (sp.house || 0) * ((s.props[i] && s.props[i].level) || 0); }
+function tradeValue(s, i) { return window.BOARD.propValue(SPACES[i], (s.props[i] && s.props[i].level) || 0); }
 // 'R$ 300 e 🏙️ Crato'
 function termsText(t) {
   const parts = [];

@@ -756,7 +756,7 @@ class Game {
     if (!p.removed) this.log(`💀 ${p.pawn} ${p.name} foi à falência! As propriedades voltaram ao banco.`, 'bad');
     this.onFx({ type: 'bankrupt', id: p.id });
     const t = s.trade && (s.trade.buyer === p.id || s.trade.owner === p.id) ? s.trade : null;
-    if (t) { s.trade = null; this.log('Negociação cancelada: um dos lados saiu da partida', 'muted'); }
+    if (t) { s.trade = null; this.log('🚫 Negociação cancelada: um dos lados saiu da partida', 'muted'); }
     if (this.cur() === p) {
       s.auction = null; s.pending = null;
       return this.nextTurn();
@@ -864,8 +864,7 @@ class Game {
   // ---------- negociação (modo Objetivos) ----------
   // Valor de uma propriedade numa proposta: terreno mais construções.
   valueOf(i) {
-    const sp = this.board.SPACES[i];
-    return sp.price + (sp.house || 0) * (this.s.props[i].level || 0);
+    return B.propValue(this.board.SPACES[i], this.s.props[i].level);
   }
 
   // Lê dinheiro e propriedade de uma proposta. Devolve { error } ou { cash, prop }.
@@ -953,7 +952,7 @@ class Game {
       const ok = buyer && owner && !buyer.bankrupt && !owner.bankrupt &&
         pr.owner === owner.id && !pr.mortgaged && buyer.cash >= cash &&
         (!op || (op.owner === buyer.id && !op.mortgaged));
-      if (!ok) this.log('Negociação cancelada: algo mudou', 'muted');
+      if (!ok) this.log('🚫 Negociação cancelada: algo mudou', 'muted');
       else {
         const turn = s.turnCount || 0;
         this.transfer(buyer, owner.id, cash);

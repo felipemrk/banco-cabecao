@@ -691,7 +691,7 @@ function renderOverlay(s, p) {
           : ""
       }
     </div>`;
-  } else if (s.phase === "trade" && s.trade && hasTrade(s) && tradeResponder(s) === p.id) {
+  } else if (s.phase === "trade" && s.trade && hasTrade(s) && !s.paused && tradeResponder(s) === p.id) {
     const t = s.trade;
     const sp = SPACES[t.space];
     const offer = t.stage === "offer";
@@ -743,7 +743,13 @@ function renderOverlay(s, p) {
   box.querySelectorAll("[data-ans]").forEach(
     (b) =>
       (b.onclick = () => {
-        act("tradeAnswer", { answer: b.dataset.ans });
+        Sound.ensure();
+        socket.emit("act", { type: "tradeAnswer", answer: b.dataset.ans }, (r) => {
+          if (r && r.error)
+            box.querySelectorAll("button").forEach((x) => {
+              x.disabled = false;
+            });
+        });
         box.querySelectorAll("button").forEach((x) => {
           x.disabled = true;
         });
@@ -859,7 +865,7 @@ function propRow(s, p, i, raising) {
     btns.push(
       `<button class="minibtn warn" data-m="sellProp" data-s="${i}" ${!manage ? "disabled" : ""}>Vender +${money(pr.mortgaged ? sp.price / 2 : sp.price)}</button>`,
     );
-  if (hasTrade(s) && !raising && !pr.mortgaged)
+  if (hasTrade(s) && !raising && !pr.mortgaged && s.phase !== "moving")
     btns.push(
       `<button class="minibtn sale ${pr.forSale ? "on" : ""}" data-sale="${i}" data-on="${pr.forSale ? 1 : 0}" aria-pressed="${!!pr.forSale}">🏷️ ${pr.forSale ? "À venda por" : "Vender por"} ${money(salePrice(i, s))}</button>`,
     );

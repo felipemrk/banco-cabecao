@@ -382,6 +382,24 @@ test("dívida do aluguel: quem vai à falência deixa lastRent nulo", () => {
   });
 });
 
+test("propValue: terreno mais construções, sem casa em transporte", () => {
+  assert.strictEqual(BOARD.propValue(grande.SPACES[ALDEOTA], 0), 300);
+  assert.strictEqual(BOARD.propValue(grande.SPACES[ALDEOTA], 2), 700);
+  assert.strictEqual(BOARD.propValue(grande.SPACES[AEROPORTO], 0), 200);
+});
+
+test("pausa durante a negociação: resposta falha, oferta segue aberta e vale depois de unpause", () => {
+  run(landOnBia(), ({ g, a, b }) => {
+    assert.strictEqual(g.action(a.id, { type: "offer", space: ALDEOTA, cash: 300, prop: null }), null);
+    assert.strictEqual(g.pause(), null);
+    assert.ok(g.action(b.id, { type: "tradeAnswer", answer: "accept" }), "pausada");
+    assert.ok(g.s.trade, "oferta continua aberta");
+    assert.strictEqual(g.unpause(), null);
+    assert.strictEqual(g.action(b.id, { type: "tradeAnswer", answer: "accept" }), null);
+    assert.strictEqual(g.s.props[ALDEOTA].owner, a.id);
+  });
+});
+
 test("valueOf: terreno mais construções", () => {
   const { g } = setup();
   assert.strictEqual(g.valueOf(ALDEOTA), 300);

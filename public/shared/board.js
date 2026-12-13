@@ -420,8 +420,9 @@
       .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
   // Preço fixo de venda (modo Objetivos): sem construção 2x o preço; com construção 3x o valor total.
+  const propValue = (space, level) => space.price + (space.house || 0) * (level || 0);
   const salePrice = (space, level) =>
-    level > 0 ? 3 * (space.price + space.house * level) : 2 * space.price;
+    level > 0 ? 3 * propValue(space, level) : 2 * space.price;
 
   const BOARD = {
     GROUPS,
@@ -437,6 +438,7 @@
     REACTIONS,
     money,
     salePrice,
+    propValue,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = BOARD;
   else root.BOARD = BOARD;
