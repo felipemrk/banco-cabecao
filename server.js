@@ -88,7 +88,20 @@ let pending = false;
 function broadcast() {
   if (pending) return;
   pending = true;
-  setImmediate(() => { pending = false; io.emit('state', game.publicState()); });
+  setImmediate(() => {
+    pending = false;
+    io.emit('state', game.publicState());
+    for (const s of io.sockets.sockets.values()) sendGoal(s);
+  });
+}
+
+// O objetivo secreto vai só para o socket do próprio jogador (a TV não tem pid, nunca recebe).
+function sendGoal(socket) {
+  const goal = socket.data.pid ? game.privateGoal(socket.data.pid) : null;
+  const key = JSON.stringify(goal);
+  if ((socket.data.lastGoal || 'null') === key) return;
+  socket.data.lastGoal = key;
+  socket.emit('goal', goal);
 }
 
 const game = new Game({
@@ -117,6 +130,7 @@ function bind(socket, id) {
   socket.data.pid = id;
   socketsOf[id] = (socketsOf[id] || 0) + 1;
   game.setConnected(id, true);
+  sendGoal(socket);
 }
 
 function unbind(socket) {

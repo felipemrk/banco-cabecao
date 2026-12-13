@@ -186,6 +186,7 @@ function renderGame(s, prev) {
     ov.innerHTML = `<div class="panel podium big">
       <h2>🏆 Fim de jogo</h2>
       <div class="pod">${[1, 0, 2].map(k => r[k] ? `<div class="pd p${k + 1}"><div class="pd-e">${r[k].pawn}</div><div class="pd-n">${esc(r[k].name)}</div><div class="pd-w">${r[k].bankrupt ? 'faliu' : money(r[k].worth)}</div><div class="pd-b">${k + 1}º</div></div>` : '').join('')}</div>
+      ${r.some(x => x.goal) ? `<ul class="tvgoals">${r.map(x => x.goal ? `<li class="${x.won ? 'won' : ''}"><span>${x.pawn} <b>${esc(x.name)}</b></span> <span>${x.won ? '✅' : '🎯'} ${esc(x.goal)}</span></li>` : '').join('')}</ul>` : ''}
       ${r.length > 3 ? `<ol start="4">${r.slice(3).map(x => `<li>${x.pawn} ${esc(x.name)} · ${x.bankrupt ? 'faliu' : money(x.worth)}</li>`).join('')}</ol>` : ''}
       ${host ? '<button class="btn primary big" id="again">🔁 Nova partida com os mesmos jogadores</button>' : ''}
     </div>`;

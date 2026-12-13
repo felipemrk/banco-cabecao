@@ -113,6 +113,16 @@ input[type=text], input:not([type]), input[type=number] {
 .podium li.me { background: #fff1d6; border-radius: 8px; }
 .podium .medal { width: 30px; text-align: center; }
 .podium .w { margin-left: auto; font-weight: 800; }
+.podium ol li { flex-wrap: wrap; }
+.rgoal { flex-basis: 100%; padding-left: 38px; font-size: 14px; color: var(--muted); }
+.rgoal.won { color: var(--ink); font-weight: 700; }
+
+/* objetivo secreto (modo Objetivos) */
+.goalbtn { display: block; width: 100%; margin: 0 0 8px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--sun2); color: var(--ink); font-weight: 800; font-size: 15px; cursor: pointer; }
+.goalbtn[hidden] { display: none; }
+.goalcard { text-align: center; }
+.goalcard .gc-h { font-family: var(--fh); font-weight: 800; font-size: 20px; }
+.goalcard .gc-t { font-size: 19px; font-weight: 700; margin: 12px 0; }
 
 /* ---------- tela do jogador ---------- */
 body.jogar #app { max-width: 520px; margin: 0 auto; padding: 0 16px 40px; }
@@ -414,6 +424,11 @@ body.tv #app { height: 100vh; }
 .pd.p2 .pd-b { height: 100px; background: #d9d9d9; }
 .pd.p3 .pd-b { height: 70px; background: #e0a96d; }
 .podium.big ol { text-align: left; display: inline-block; }
+.podium.big { max-height: 94vh; overflow: auto; }
+.tvgoals { list-style: none; padding: 0; margin: 0 0 14px; text-align: left; }
+.tvgoals li { display: flex; gap: 10px; padding: 6px 8px; border-bottom: 1px dashed var(--line); font-size: 17px; }
+.tvgoals li > span:first-child { flex: none; min-width: 9em; }
+.tvgoals li.won { background: #fff1d6; border-radius: 8px; font-weight: 700; }
 
 @media (max-width: 900px) {
   body.tv { overflow: auto; height: auto; }
