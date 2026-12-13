@@ -166,3 +166,90 @@ test('save antigo sem goals não quebra', () => {
   assert.doesNotThrow(() => g.finish('fim'));
   assert.strictEqual(g.s.results[0].goal, null);
 });
+
+// ---------- fluxo real ----------
+test('leilão que entrega o último transporte encerra por objetivo (closeAuction)', () => {
+  const { g, a, b } = setup();
+  try {
+    g.s.goals = { [a.id]: { type: 'rails', n: grande.RAILS.length }, [b.id]: { type: 'cash', n: 99999 } };
+    const last = grande.RAILS[grande.RAILS.length - 1];
+    for (const i of grande.RAILS) if (i !== last) g.s.props[i].owner = a.id;
+    a.cash = 1000;
+    g.s.phase = 'auction';
+    g.s.auction = { space: last, bid: 100, bidder: a.id };
+    assert.strictEqual(g.s.props[last].owner, null);
+    g.closeAuction();
+    assert.strictEqual(g.s.props[last].owner, a.id);
+    assert.strictEqual(g.s.status, 'over');
+    assert.strictEqual(g.s.results[0].id, a.id);
+    assert.strictEqual(g.s.results[0].won, true);
+    assert.ok(feedText(g).includes('🏆 Vencedor: 🐢 Ana cumpriu o objetivo'));
+  } finally { g.clearTimers(); }
+});
+
+test('falência real: o credor chega ao objetivo e só vence depois da dívida resolvida', () => {
+  const g = new Game();
+  g.wait = (ms, fn) => fn();
+  g.resolveLanding = () => {};
+  const [a, b, c] = [g.newPlayer('Ana', '🐢'), g.newPlayer('Bia', '🦀'), g.newPlayer('Caio', '🦊')];
+  g.s = g.freshState([a, b, c], 'objetivos', 60);
+  g.s.order = [a.id, b.id, c.id];
+  g.s.status = 'playing';
+  g.s.turn = 1; // vez da Bia, a devedora
+  try {
+    g.s.goals = { [a.id]: { type: 'cash', n: 2500 }, [b.id]: { type: 'cash', n: 99999 }, [c.id]: { type: 'cash', n: 99999 } };
+    a.cash = 2450; b.cash = 100;
+    g.charge(b, a.id, 1100, { type: 'post' }, 'aluguel');
+    assert.ok(g.s.debt, 'dívida aberta');
+    assert.strictEqual(g.s.status, 'playing', 'não acaba com a dívida pendente');
+    g.checkDebt(); // ainda sem saldo: continua em aberto
+    assert.strictEqual(g.s.status, 'playing');
+    g.bankrupt(b); // caminho real: entrega o que tem ao credor, passa a vez e chama changed()
+    assert.ok(b.bankrupt);
+    assert.strictEqual(a.cash, 2550);
+    assert.strictEqual(g.s.status, 'over');
+    assert.strictEqual(g.s.results[0].id, a.id);
+    assert.strictEqual(g.s.results[0].won, true);
+  } finally { g.clearTimers(); }
+});
+
+test('partida retomada de um save fica pausada sem vencer e vence ao continuar', () => {
+  const { g: orig, a, b } = setup();
+  orig.s.goals = { [a.id]: { type: 'cash', n: 2500 }, [b.id]: { type: 'cash', n: 99999 } };
+  orig.s.phase = 'roll';
+  a.cash = 2500;
+  const g = new Game();
+  g.wait = (ms, fn) => fn();
+  g.resolveLanding = () => {};
+  // simulado: o save vem do estado em memória, sem passar por arquivo (readSave/writeSave)
+  g.saved = { v: 1, remainingMs: null, state: JSON.parse(JSON.stringify(orig.s)) };
+  try {
+    assert.strictEqual(g.resume(), null);
+    assert.strictEqual(g.s.status, 'playing');
+    assert.strictEqual(g.s.paused, true);
+    g.changed();
+    assert.strictEqual(g.s.status, 'playing', 'pausada não vence');
+    assert.strictEqual(g.unpause(), null);
+    assert.strictEqual(g.s.status, 'over');
+    assert.strictEqual(g.s.results[0].id, a.id);
+    assert.strictEqual(g.s.results[0].won, true);
+  } finally { g.clearTimers(); }
+});
+
+test('último de pé com objetivo cumprido vence por objetivo; sem objetivo, como antes', () => {
+  const { g, a, b } = setup();
+  g.s.goals = { [a.id]: { type: 'cash', n: 2500 }, [b.id]: { type: 'cash', n: 99999 } };
+  a.cash = 2500; b.bankrupt = true;
+  assert.strictEqual(g.checkOver(), true);
+  assert.strictEqual(g.s.results[0].id, a.id);
+  assert.strictEqual(g.s.results[0].won, true);
+  assert.ok(feedText(g).includes('🏆 Vencedor: 🐢 Ana cumpriu o objetivo'));
+
+  const o = setup();
+  o.g.s.goals = { [o.a.id]: { type: 'cash', n: 99999 }, [o.b.id]: { type: 'cash', n: 99999 } };
+  o.b.bankrupt = true;
+  assert.strictEqual(o.g.checkOver(), true);
+  assert.ok(!o.g.s.results.some(r => r.won));
+  assert.ok(feedText(o.g).includes('é o último de pé!'));
+  assert.ok(feedText(o.g).includes('🏆 Vencedor: 🐢 Ana com '));
+});

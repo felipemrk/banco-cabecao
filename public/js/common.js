@@ -59,7 +59,7 @@ socket.on('fx', fx => {
   queueFx(fx);
 });
 socket.on('disconnect', () => document.body.classList.add('offline'));
-socket.on('connect', () => document.body.classList.remove('offline'));
+socket.on('connect', () => { document.body.classList.remove('offline'); App.goal = null; }); // o servidor reenvia o objetivo certo no bind
 
 let fxChain = Promise.resolve();
 function queueFx(fx) {

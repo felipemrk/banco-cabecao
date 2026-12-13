@@ -386,7 +386,10 @@ class Game {
   checkOver() {
     const act = this.active();
     if (act.length <= 1) {
-      this.finish(act.length ? `🏆 ${act[0].pawn} ${act[0].name} é o último de pé!` : 'Fim de jogo');
+      const last = act[0];
+      const goal = last && this.mode().goals && (this.s.goals || {})[last.id];
+      const met = !!goal && GOALS.isMet(goal, { board: this.board, props: this.s.props, id: last.id, cash: last.cash, worth: this.netWorth(last) });
+      this.finish(last ? `🏆 ${last.pawn} ${last.name} é o último de pé!` : 'Fim de jogo', met ? [last.id] : null);
       return true;
     }
     return false;

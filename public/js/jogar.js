@@ -90,6 +90,8 @@ function render(prev) {
 // ---------- objetivo secreto (modo Objetivos) ----------
 // O servidor manda o objetivo só para este celular (evento 'goal'). Sem barra de progresso.
 App.onGoal.push(() => {
+  // se o cartão do objetivo está aberto, atualiza o texto em vez de deixar o antigo na tela
+  if ($("#modal .goalcard")) { if (App.goal) goalModal(); else $("#modal").className = "modal hidden"; }
   if (view === "game") renderGoal(App.state);
 });
 function goalModal() {
