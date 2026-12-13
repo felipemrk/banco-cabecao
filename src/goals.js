@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const { money } = require('../public/shared/board');
 
 const TYPES = ['props', 'group', 'twoGroups', 'worth', 'cash', 'builds', 'rails'];
-const VALUES = { props: 10, worth: 4000, cash: 2500, builds: 8, twoGroups: 2 };
+const VALUES = { props: 10, worth: 4000, cash: 3500, builds: 8, twoGroups: 2 };
 
 function drawGoal(board, rnd = crypto.randomInt) {
   const type = TYPES[rnd(TYPES.length)];
