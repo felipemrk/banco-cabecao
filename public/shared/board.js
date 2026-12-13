@@ -379,6 +379,7 @@
       evenBuild: true,
     },
     objetivos: {
+      startCash: 2000,
       icon: "🎯",
       board: "grande",
       label: "Objetivos",

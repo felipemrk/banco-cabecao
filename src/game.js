@@ -76,7 +76,7 @@ class Game {
   }
 
   resetPlayer(p) {
-    Object.assign(p, { cash: START_CASH, pos: 0, inJail: false, jailTurns: 0, jailCards: [], doubles: 0, bankrupt: false, bankruptAt: null });
+    Object.assign(p, { cash: this.mode().startCash || START_CASH, pos: 0, inJail: false, jailTurns: 0, jailCards: [], doubles: 0, bankrupt: false, bankruptAt: null });
   }
 
   player(id) { return this.s.players.find(p => p.id === id); }
