@@ -88,7 +88,7 @@ test('empate: dois cumprem ao mesmo tempo', () => {
   assert.strictEqual(g.s.status, 'over');
   assert.strictEqual(g.s.results[0].won, true);
   assert.strictEqual(g.s.results[1].won, true);
-  assert.ok(feedText(g).includes('🤝 Empate'));
+  assert.ok(feedText(g).includes('🤝 Empate: 🦀 Bia e 🐢 Ana cumpriram'));
 });
 
 test('só b cumprindo: só b vence, mesmo com menos patrimônio', () => {

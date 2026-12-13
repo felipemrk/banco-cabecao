@@ -28,6 +28,9 @@ function shuffle(a) {
   return a;
 }
 
+// 'A e B'; 'A, B e C'
+const joinNames = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a.join('');
+
 class Game {
   constructor({ onChange, onFx, savePath } = {}) {
     this.onChange = onChange || (() => {});
@@ -990,7 +993,7 @@ class Game {
       goal: this.goalOf(p.id), ...(won.has(p.id) ? { won: true } : {}),
     }));
     this.log(reason, 'big');
-    if (winners.length > 1) this.log(`🤝 Empate: ${winners.map(p => p.pawn + ' ' + p.name).join(', ')} cumpriram o objetivo ao mesmo tempo`, 'big');
+    if (winners.length > 1) this.log(`🤝 Empate: ${joinNames(winners.map(p => p.pawn + ' ' + p.name))} cumpriram o objetivo ao mesmo tempo`, 'big');
     else if (winners.length) this.log(`🏆 Vencedor: ${winners[0].pawn} ${winners[0].name} cumpriu o objetivo: ${this.goalOf(winners[0].id)}`, 'big');
     else if (s.results[0]) this.log(`🏆 Vencedor: ${s.results[0].pawn} ${s.results[0].name} com ${money(s.results[0].worth)} de patrimônio`, 'big');
     this.onFx({ type: 'over' });

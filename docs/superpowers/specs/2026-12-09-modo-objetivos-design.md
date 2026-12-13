@@ -36,7 +36,7 @@ Mantido do jogo atual: aluguel, prisão, cartas de Sorte e Revés, falência, hi
 
 **Fim de jogo:** vence quem cumprir o objetivo primeiro. Nos modos com relógio, se ninguém cumprir, vence o maior patrimônio, como hoje.
 
-**Objetivos:** sorteados na largada, de poucos tipos (X propriedades, um grupo completo, X de patrimônio). Secretos, como no War. Cada jogador vê só o próprio no celular. Sem barra de progresso, nem na TV nem no celular. A dificuldade é calibrada para a partida não se arrastar (ver "Deixado ao construtor").
+**Objetivos:** sorteados na largada, cada jogador sorteia o seu sozinho, entre 7 tipos: ser dono de 10 propriedades; completar um grupo sorteado; completar 2 grupos de qualquer cor; chegar a R$ 4.000 de patrimônio; juntar R$ 2.500 em dinheiro; ter 8 construções (casas ou hotéis); ser dono de todos os transportes. Dois jogadores podem ter o mesmo objetivo (decisão do usuário, 2026-12-13). Se mais de um cumprir ao mesmo tempo, empatam. Na tela de fim aparecem os objetivos de todos. Secretos, como no War. Cada jogador vê só o próprio no celular. Sem barra de progresso, nem na TV nem no celular. A dificuldade é calibrada para a partida não se arrastar (ver "Deixado ao construtor").
 
 **Casa Mistério (nos dois tabuleiros):** substitui as casas Sorte e Revés. Ao cair nela, sorteia-se (50/50) o baralho de Sorte ou o de Revés e tira-se uma carta dele. Em todos os modos, uma carta de Sorte nunca leva o jogador a uma propriedade de outro jogador (nem à companhia mais próxima de outro dono), porque isso cobraria aluguel e não é sorte: essa carta é pulada no sorteio. As cartas de Revés não têm essa trava. (Decisão do usuário: vale também para Rush, Normal e Endless.)
 
@@ -85,7 +85,7 @@ Escolhida pelo usuário: a 1. Se um dia virar outro jogo, a separação é feita
 
 **(a) Tabuleiro configurável e maior.** Tabuleiro por modo; cartas e arte por nome; o tamanho deixa de ser 40 fixo. Troca de Jeri e Canoa. Tabuleiro novo de 56 casas (14 por lado), 11 a 12 grupos de 3 a 4 casas, em proposta nossa a ser calibrada com o dinheiro inicial. Cartas que citam casas inexistentes no tabuleiro novo são trocadas ou removidas do baralho do modo.
 
-**(b) Objetivos secretos.** Sorteio na largada, verificação de vitória, e o objetivo enviado só ao dono. Nada na TV, no log nem no estado enviado aos outros jogadores. Reconexão devolve só o objetivo do próprio jogador.
+**(b) Objetivos secretos.** Feita (2026-12-13). Sorteio na largada, verificação de vitória, e o objetivo enviado só ao dono. Nada na TV, no log nem no estado enviado aos outros jogadores. Reconexão devolve só o objetivo do próprio jogador.
 
 **(c) Preço fixo e negociação.** Como descrito acima, com o aluguel sempre pago antes.
 

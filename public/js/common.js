@@ -14,9 +14,10 @@ function useBoard(mode) {
 
 const App = {
   state: null, info: null, offset: 0,
+  goal: null,        // objetivo secreto deste jogador ({ text } ou null), só chega para o dono
   anim: {},          // posição exibida do peão enquanto anima
   prevCash: null,
-  onState: [], onFx: [], onInfo: [],
+  onState: [], onFx: [], onInfo: [], onGoal: [],
 };
 const serverNow = () => Date.now() + App.offset;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -48,6 +49,7 @@ socket.on('state', s => {
   App.prevCash = Object.fromEntries(s.players.map(p => [p.id, p.cash]));
 });
 socket.on('info', i => { App.info = i; if (i.hostKey) SS.set('bc_hostkey', i.hostKey); App.onInfo.forEach(f => f(i)); });
+socket.on('goal', g => { App.goal = g; App.onGoal.forEach(f => f(g)); });
 socket.on('toast', msg => toast(msg, 'err'));
 socket.on('fx', fx => {
   if (fx.type === 'move') { // segura o peão na casa de origem até a animação começar
