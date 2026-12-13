@@ -87,6 +87,7 @@ function buildGame() {
     <div class="dice big" id="dice"></div>
     <div class="cstat" id="cstat"></div>
     <div class="tv-turnbar"><i id="tvfill"></i></div>
+    <div class="tv-trade" id="tvtrade"></div>
     <div class="tv-auction" id="tvauction"></div>
     <div class="lastcard" id="lastcard"></div>`;
   $('#iso').onclick = () => { setIso(LS.get('bc_iso') === false); T = null; render(); };
@@ -102,10 +103,12 @@ function tick(now) {
   if (c) c.textContent = s.status === 'over' ? 'Fim' : s.endsAt ? '⏱️ ' + fmtClock(s.endsAt - now) : (s.paused && s.pausedClock != null ? '⏸️ ' + fmtClock(s.pausedClock) : '♾️ Endless');
   const f = $('#tvfill');
   if (f) {
-    const total = s.phase === 'auction' ? 15000 : ((MODES[s.mode].turn || 0) * 1000);
+    const total = s.phase === 'auction' ? 15000 : s.phase === 'trade' ? 30000 : ((MODES[s.mode].turn || 0) * 1000);
     if (s.deadline && total) { const left = s.deadline - now; f.style.width = Math.max(0, Math.min(100, left / total * 100)) + '%'; f.parentElement.classList.toggle('low', left < 5000); f.parentElement.style.visibility = 'visible'; }
     else f.parentElement.style.visibility = 'hidden';
   }
+  const tc = $('#tv-trade-count');
+  if (tc) tc.textContent = s.deadline ? Math.ceil(Math.max(0, s.deadline - now) / 1000) + ' s' : '';
   const ac = $('#tv-auc-count');
   if (ac && s.deadline) { const left = Math.max(0, s.deadline - now); ac.textContent = Math.ceil(left / 1000); ac.classList.toggle('low', left < 5000); }
 }
@@ -148,6 +151,14 @@ function renderGame(s, prev) {
   }
 
   $('#feed').innerHTML = feedHTML(s, 30);
+
+  // negociação em andamento (modo Objetivos): faixa discreta; o desfecho aparece no log
+  const tt = $('#tvtrade');
+  if (hasTrade(s) && s.trade) {
+    const t = s.trade;
+    tt.className = 'tv-trade show';
+    tt.innerHTML = `<b>🤝 ${tradeLine(s)}</b><small>${t.stage === 'offer' ? 'Oferta' : 'Contraproposta'}: ${termsText(t.terms)} · <span id="tv-trade-count"></span></small>`;
+  } else { tt.className = 'tv-trade'; tt.innerHTML = ''; }
 
   // leilão no centro
   const au = $('#tvauction');

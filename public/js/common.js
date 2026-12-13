@@ -544,7 +544,7 @@ function spaceCardHTML(i) {
   let status = '';
   if (pr) {
     const o = pr.owner && player(pr.owner);
-    status = o ? `<div class="owner">Dono: ${nameTag(o)}${pr.mortgaged ? ' · <span class="tagm">hipotecada</span>' : ''}${pr.level ? ` · ${pr.level === 5 ? '🏨 hotel' : '🏠'.repeat(pr.level)}` : ''}</div>`
+    status = o ? `<div class="owner">Dono: ${nameTag(o)}${pr.mortgaged ? ' · <span class="tagm">hipotecada</span>' : ''}${pr.level ? ` · ${pr.level === 5 ? '🏨 hotel' : '🏠'.repeat(pr.level)}` : ''}${hasTrade(s) && pr.forSale && !pr.mortgaged ? ` · 🏷️ à venda por ${money(salePrice(i, s))}` : ''}</div>`
       : `<div class="owner free">Sem dono · ${money(sp.price)}</div>`;
   }
   const here = s ? s.players.filter(p => !p.bankrupt && p.pos === i && s.status !== 'lobby') : [];
@@ -568,8 +568,27 @@ function phaseText(s) {
     case 'auction': return `🔨 Leilão de ${SPACES[s.auction.space].emoji} ${esc(SPACES[s.auction.space].name)}`;
     case 'raise': { const d = player(s.debt.debtor); return `🆘 ${d.pawn} ${esc(d.name)} está levantando dinheiro`; }
     case 'end': return `${n} pode construir ou encerrar a vez`;
+    case 'trade': return '🤝 Negociação em andamento';
   }
   return '';
+}
+
+// ---------- preço fixo e negociação (modo Objetivos) ----------
+const hasTrade = s => !!(s && (MODES[s.mode] || {}).trade);
+const salePrice = (i, s) => window.BOARD.salePrice(SPACES[i], s.props[i].level || 0);
+// Valor de uma propriedade numa proposta: terreno mais construções (igual ao servidor).
+function tradeValue(s, i) { return window.BOARD.propValue(SPACES[i], (s.props[i] && s.props[i].level) || 0); }
+// 'R$ 300 e 🏙️ Crato'
+function termsText(t) {
+  const parts = [];
+  if (t.cash) parts.push(money(t.cash));
+  if (t.prop != null) parts.push(`${SPACES[t.prop].emoji} ${esc(SPACES[t.prop].name)}`);
+  return parts.join(' e ');
+}
+// 'Ana negocia 🏙️ Quixadá com Beto'
+function tradeLine(s) {
+  const t = s.trade, b = player(t.buyer), o = player(t.owner), sp = SPACES[t.space];
+  return `${b ? `${b.pawn} ${esc(b.name)}` : 'Alguém'} negocia ${sp.emoji} ${esc(sp.name)} com ${o ? esc(o.name) : 'o dono'}`;
 }
 
 function feedHTML(s, n) {
