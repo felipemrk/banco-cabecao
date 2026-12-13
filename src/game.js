@@ -5,6 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const B = require('../public/shared/board');
 const CARDS = require('./cards');
+const GOALS = require('./goals');
 
 const { MODES, PAWNS, money } = B;
 const boardOf = mode => B.boardFor(MODES[mode].board);
@@ -47,7 +48,7 @@ class Game {
       dice: null, extraRoll: false, cardUtil: false,
       pending: null, auction: null, debt: null,
       houses: 32, hotels: 12, props, turnCount: 0, builtTurn: -1,
-      decks,
+      decks, goals: {},
       feed: [], lastCard: null, results: null, startedAt: null, seq: 0,
     };
   }
@@ -85,13 +86,21 @@ class Game {
     if (this.s.feed.length > 80) this.s.feed.splice(0, this.s.feed.length - 80);
   }
 
-  changed() { this.s.seq++; this.onChange(); this.scheduleSave(); }
+  changed() {
+    if (this.s.status === 'playing') {
+      this.checkGoals();
+      if (this.s.status !== 'playing') return; // finish() já fez o changed()
+    }
+    this.s.seq++; this.onChange(); this.scheduleSave();
+  }
 
+  // Objetivos são secretos: nunca saem no estado público (no fim o texto vai em results).
   publicState() {
     const s = this.s;
     return {
       ...s,
       decks: undefined,
+      goals: undefined,
       players: s.players.map(({ token, ...p }) => ({ ...p, worth: this.netWorth(p) })),
       turnId: s.status === 'playing' ? s.order[s.turn] : null,
       now: Date.now(),
@@ -291,6 +300,7 @@ class Game {
     s.endsAt = s.duration ? Date.now() + s.duration * 60000 : null;
     s.turn = 0;
     const m = this.mode();
+    s.goals = m.goals ? GOALS.drawGoals(this.board, s.order) : {};
     this.log(`🚀 Partida começou! Modo ${m.label}${s.duration ? ` (${s.duration} min)` : ''}. Ordem: ${entries.map(e => e.p.pawn + ' ' + e.p.name).join(', ')}`, 'big');
     this.startClock();
     this.beginTurn();
@@ -940,17 +950,49 @@ class Game {
     return 'Ação desconhecida';
   }
 
+  // ---------- objetivos secretos ----------
+  goalOf(id) {
+    const goal = (this.s.goals || {})[id];
+    return goal ? GOALS.describe(goal, this.board) : null;
+  }
+
+  // Só o próprio jogador recebe o texto do seu objetivo (o servidor manda em particular).
+  privateGoal(id) {
+    if (!this.mode().goals || !this.player(id)) return null;
+    const text = this.goalOf(id);
+    return text ? { text } : null;
+  }
+
+  // Quem cumprir o objetivo primeiro vence; vários ao mesmo tempo empatam.
+  checkGoals() {
+    const s = this.s;
+    if (!this.mode().goals || s.status !== 'playing' || s.paused || s.debt || s.phase === 'moving') return;
+    const goals = s.goals || {};
+    const ctx = p => ({ board: this.board, props: s.props, id: p.id, cash: p.cash, worth: this.netWorth(p) });
+    const winners = this.active().filter(p => goals[p.id] && GOALS.isMet(goals[p.id], ctx(p)));
+    if (winners.length) this.finish(winners.length > 1 ? '🎯 Objetivos cumpridos!' : '🎯 Objetivo cumprido!', winners.map(p => p.id));
+  }
+
   // ---------- fim ----------
-  finish(reason) {
+  finish(reason, winnerIds = null) {
     const s = this.s;
     if (s.status !== 'playing') return;
     this.clearTimers();
     s.status = 'over'; s.phase = null; s.deadline = null; s.auction = null; s.debt = null; s.paused = false;
-    const alive = s.players.filter(p => !p.bankrupt && !p.removed).sort((a, b) => this.netWorth(b) - this.netWorth(a));
+    const won = new Set(winnerIds || []);
+    const byWorth = (a, b) => this.netWorth(b) - this.netWorth(a);
+    const alive = s.players.filter(p => !p.bankrupt && !p.removed).sort(byWorth);
     const dead = s.players.filter(p => p.bankrupt && !p.removed).sort((a, b) => b.bankruptAt - a.bankruptAt);
-    s.results = [...alive, ...dead].map(p => ({ id: p.id, name: p.name, pawn: p.pawn, worth: this.netWorth(p), bankrupt: p.bankrupt }));
+    const winners = alive.filter(p => won.has(p.id));
+    const ordered = [...winners, ...alive.filter(p => !won.has(p.id)), ...dead];
+    s.results = ordered.map(p => ({
+      id: p.id, name: p.name, pawn: p.pawn, worth: this.netWorth(p), bankrupt: p.bankrupt,
+      goal: this.goalOf(p.id), ...(won.has(p.id) ? { won: true } : {}),
+    }));
     this.log(reason, 'big');
-    if (s.results[0]) this.log(`🏆 Vencedor: ${s.results[0].pawn} ${s.results[0].name} com ${money(s.results[0].worth)} de patrimônio`, 'big');
+    if (winners.length > 1) this.log(`🤝 Empate: ${winners.map(p => p.pawn + ' ' + p.name).join(', ')} cumpriram o objetivo ao mesmo tempo`, 'big');
+    else if (winners.length) this.log(`🏆 Vencedor: ${winners[0].pawn} ${winners[0].name} cumpriu o objetivo: ${this.goalOf(winners[0].id)}`, 'big');
+    else if (s.results[0]) this.log(`🏆 Vencedor: ${s.results[0].pawn} ${s.results[0].name} com ${money(s.results[0].worth)} de patrimônio`, 'big');
     this.onFx({ type: 'over' });
     this.deleteSave();
     this.changed();

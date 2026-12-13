@@ -382,6 +382,7 @@
       icon: "🎯",
       board: "grande",
       label: "Objetivos",
+      goals: true,
       safeLuck: true,
       turn: 45,
       step: 170,
